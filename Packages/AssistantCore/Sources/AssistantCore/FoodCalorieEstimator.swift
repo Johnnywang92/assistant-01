@@ -1033,6 +1033,8 @@ public enum FoodCatalog {
         case "snack": return .snack
         case "veggie": return .veggie
         case "soup": return .soup
+        case "dessert": return .dessert
+        case "drink": return .drink
         default: return .meat
         }
     }

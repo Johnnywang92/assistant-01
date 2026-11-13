@@ -819,4 +819,46 @@ final class FoodCalorieEstimatorTests: XCTestCase {
         XCTAssertTrue(meal.unmatchedHints.contains { $0.contains("恐龙肉") },
                       "实际 hints：\(meal.unmatchedHints)")
     }
+
+    /// 测试扩充后的食物库高频菜品能被精确命中与别名命中
+    func testExpandedFoodCatalogCoverageAndMatching() {
+        XCTAssertGreaterThanOrEqual(FoodCatalog.items.count, 230, "食物库扩充后总数应不少于 230 种")
+
+        // 验证高频荤菜
+        let laziji = FoodCatalog.item(matchingNameStrict: "辣子鸡")
+        XCTAssertNotNil(laziji)
+        XCTAssertEqual(laziji?.category, .meat)
+        let lazijiAlias = FoodCatalog.item(matchingNameStrict: "歌乐山辣子鸡")
+        XCTAssertEqual(lazijiAlias?.id, laziji?.id)
+
+        // 验证高频素菜
+        let disanxian = FoodCatalog.item(matchingNameStrict: "地三鲜")
+        XCTAssertNotNil(disanxian)
+        XCTAssertEqual(disanxian?.category, .veggie)
+
+        // 验证高频粉面主食
+        let luosifen = FoodCatalog.item(matchingNameStrict: "螺蛳粉")
+        XCTAssertNotNil(luosifen)
+        XCTAssertEqual(luosifen?.category, .staple)
+
+        // 验证热门茶饮
+        let rawCoconut = FoodCatalog.item(matchingNameStrict: "生椰拿铁")
+        XCTAssertNotNil(rawCoconut)
+        XCTAssertEqual(rawCoconut?.category, .drink)
+
+        // 验证快餐与甜品
+        let tart = FoodCatalog.item(matchingNameStrict: "蛋挞")
+        XCTAssertNotNil(tart)
+        XCTAssertEqual(tart?.category, .snack)
+
+        // 验证水果
+        let mangosteen = FoodCatalog.item(matchingNameStrict: "山竹")
+        XCTAssertNotNil(mangosteen)
+        XCTAssertEqual(mangosteen?.category, .drink)
+
+        // 验证自然语言组合餐输入拆解包含新扩充菜品
+        let meal = FoodCalorieEstimator.estimateMeal(fromHint: "一份地三鲜和一碗螺蛳粉还有一杯生椰拿铁")
+        XCTAssertNotNil(meal)
+        XCTAssertEqual(meal?.dishes.count, 3)
+    }
 }

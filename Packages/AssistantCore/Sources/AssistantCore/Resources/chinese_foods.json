@@ -1,7 +1,7 @@
 {
   "meta": {
-    "source": "用户提供的 nutrition_bundle.json，含 dishes 与 noodles_snacks",
-    "version": "2.0.0"
+    "source": "nutrition_bundle.json 与 常见中餐/外卖/地方小吃/茶饮/西餐扩展库",
+    "version": "2.5.0"
   },
   "foods": [
     {
@@ -1114,6 +1114,2065 @@
       "kcal": 518.0,
       "serving_kcal": 518.0,
       "source": "nutrition_bundle.json ingredients"
+    },
+    {
+      "id": "d049",
+      "name": "辣子鸡",
+      "aliases": [
+        "歌乐山辣子鸡",
+        "川味辣子鸡",
+        "麻辣鸡块"
+      ],
+      "name_en": "Spicy Diced Chicken",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 260.0,
+      "serving_kcal": 650.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d050",
+      "name": "大盘鸡",
+      "aliases": [
+        "新疆大盘鸡",
+        "沙湾大盘鸡"
+      ],
+      "name_en": "Xinjiang Big Plate Chicken",
+      "category": "meat",
+      "serving_g": 350.0,
+      "kcal": 135.0,
+      "serving_kcal": 472.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d051",
+      "name": "口水鸡",
+      "aliases": [
+        "川味口水鸡",
+        "麻辣口水鸡"
+      ],
+      "name_en": "Mouthwatering Chicken",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 180.0,
+      "serving_kcal": 360.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d052",
+      "name": "小鸡炖蘑菇",
+      "aliases": [
+        "东北小鸡炖蘑菇",
+        "鸡肉炖蘑菇"
+      ],
+      "name_en": "Stewed Chicken with Mushrooms",
+      "category": "meat",
+      "serving_g": 300.0,
+      "kcal": 125.0,
+      "serving_kcal": 375.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d053",
+      "name": "三杯鸡",
+      "aliases": [
+        "台式三杯鸡"
+      ],
+      "name_en": "Three-Cup Chicken",
+      "category": "meat",
+      "serving_g": 220.0,
+      "kcal": 210.0,
+      "serving_kcal": 462.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d054",
+      "name": "啤酒鸭",
+      "aliases": [
+        "香辣啤酒鸭"
+      ],
+      "name_en": "Beer Duck",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 195.0,
+      "serving_kcal": 487.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d055",
+      "name": "锅包肉",
+      "aliases": [
+        "东北锅包肉",
+        "老式锅包肉"
+      ],
+      "name_en": "Fried Pork in Scoop",
+      "category": "meat",
+      "serving_g": 220.0,
+      "kcal": 285.0,
+      "serving_kcal": 627.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d056",
+      "name": "京酱肉丝",
+      "aliases": [
+        "传统京酱肉丝"
+      ],
+      "name_en": "Shredded Pork with Sweet Bean Sauce",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 175.0,
+      "serving_kcal": 437.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d057",
+      "name": "木须肉",
+      "aliases": [
+        "苜蓿肉",
+        "木樨肉"
+      ],
+      "name_en": "Muxu Pork",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 145.0,
+      "serving_kcal": 362.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d058",
+      "name": "蒜苔炒肉",
+      "aliases": [
+        "蒜苔炒肉丝",
+        "蒜苔肉丝",
+        "蒜薹炒肉"
+      ],
+      "name_en": "Stir-fried Pork with Garlic Moss",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 140.0,
+      "serving_kcal": 350.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d059",
+      "name": "芹菜炒肉",
+      "aliases": [
+        "芹菜肉丝",
+        "芹菜炒肉丝"
+      ],
+      "name_en": "Stir-fried Pork with Celery",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 125.0,
+      "serving_kcal": 312.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d060",
+      "name": "尖椒干豆腐",
+      "aliases": [
+        "青椒干豆腐",
+        "东北尖椒干豆腐"
+      ],
+      "name_en": "Stir-fried Dried Tofu with Hot Pepper",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 130.0,
+      "serving_kcal": 325.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d061",
+      "name": "梅菜扣肉",
+      "aliases": [
+        "烧白",
+        "咸烧白",
+        "扣肉"
+      ],
+      "name_en": "Steamed Pork with Preserved Vegetables",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 340.0,
+      "serving_kcal": 680.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d062",
+      "name": "水煮牛肉",
+      "aliases": [
+        "川味水煮牛肉",
+        "麻辣水煮牛肉"
+      ],
+      "name_en": "Boiled Beef in Spicy Chili Oil",
+      "category": "meat",
+      "serving_g": 350.0,
+      "kcal": 155.0,
+      "serving_kcal": 542.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d063",
+      "name": "葱爆牛肉",
+      "aliases": [
+        "小炒牛肉",
+        "大葱炒牛肉"
+      ],
+      "name_en": "Stir-fried Beef with Scallions",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 160.0,
+      "serving_kcal": 400.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d064",
+      "name": "杭椒牛柳",
+      "aliases": [
+        "黑椒牛柳",
+        "尖椒牛柳"
+      ],
+      "name_en": "Sauteed Beef Fillet with Hot Pepper",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 150.0,
+      "serving_kcal": 375.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d065",
+      "name": "孜然牛肉",
+      "aliases": [
+        "孜然牛肉片",
+        "小炒黄牛肉"
+      ],
+      "name_en": "Cumin Beef",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 175.0,
+      "serving_kcal": 437.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d066",
+      "name": "酱牛肉",
+      "aliases": [
+        "卤牛肉",
+        "五香酱牛肉",
+        "熟牛肉"
+      ],
+      "name_en": "Spiced Beef Shank",
+      "category": "meat",
+      "serving_g": 150.0,
+      "kcal": 185.0,
+      "serving_kcal": 277.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d067",
+      "name": "剁椒鱼头",
+      "aliases": [
+        "湖南剁椒鱼头",
+        "蒸鱼头"
+      ],
+      "name_en": "Steamed Fish Head with Diced Chili",
+      "category": "meat",
+      "serving_g": 400.0,
+      "kcal": 105.0,
+      "serving_kcal": 420.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d068",
+      "name": "水煮鱼",
+      "aliases": [
+        "沸腾鱼",
+        "川味水煮鱼",
+        "麻辣水煮鱼"
+      ],
+      "name_en": "Boiled Fish in Sichuan Chili Oil",
+      "category": "meat",
+      "serving_g": 400.0,
+      "kcal": 135.0,
+      "serving_kcal": 540.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d069",
+      "name": "清蒸桂鱼",
+      "aliases": [
+        "清蒸多宝鱼",
+        "清蒸石斑鱼",
+        "清蒸鳜鱼"
+      ],
+      "name_en": "Steamed Mandarin Fish",
+      "category": "meat",
+      "serving_g": 300.0,
+      "kcal": 95.0,
+      "serving_kcal": 285.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d070",
+      "name": "红烧带鱼",
+      "aliases": [
+        "干炸带鱼",
+        "焖带鱼",
+        "带鱼"
+      ],
+      "name_en": "Braised Ribbonfish",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 170.0,
+      "serving_kcal": 340.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d071",
+      "name": "避风塘炒虾",
+      "aliases": [
+        "避风塘大虾",
+        "避风塘虾",
+        "椒盐大虾"
+      ],
+      "name_en": "Typhoon Shelter Fried Prawns",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 175.0,
+      "serving_kcal": 350.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d072",
+      "name": "小龙虾",
+      "aliases": [
+        "麻辣小龙虾",
+        "十三香小龙虾",
+        "蒜蓉小龙虾",
+        "油焖小龙虾"
+      ],
+      "name_en": "Spicy Crawfish",
+      "category": "meat",
+      "serving_g": 350.0,
+      "kcal": 95.0,
+      "serving_kcal": 332.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d073",
+      "name": "辣炒花蛤",
+      "aliases": [
+        "炒花甲",
+        "香辣花甲",
+        "辣炒花甲",
+        "爆炒蛤蜊"
+      ],
+      "name_en": "Spicy Clams",
+      "category": "meat",
+      "serving_g": 300.0,
+      "kcal": 75.0,
+      "serving_kcal": 225.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d074",
+      "name": "干锅牛蛙",
+      "aliases": [
+        "泡椒牛蛙",
+        "麻辣牛蛙",
+        "馋嘴蛙",
+        "牛蛙"
+      ],
+      "name_en": "Griddle Bullfrog",
+      "category": "meat",
+      "serving_g": 300.0,
+      "kcal": 125.0,
+      "serving_kcal": 375.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d075",
+      "name": "毛血旺",
+      "aliases": [
+        "川味毛血旺",
+        "重庆毛血旺"
+      ],
+      "name_en": "Spicy Duck Blood Stew",
+      "category": "meat",
+      "serving_g": 400.0,
+      "kcal": 165.0,
+      "serving_kcal": 660.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d076",
+      "name": "菠萝咕咾肉",
+      "aliases": [
+        "咕咾肉",
+        "咕噜肉"
+      ],
+      "name_en": "Sweet and Sour Pork with Pineapple",
+      "category": "meat",
+      "serving_g": 220.0,
+      "kcal": 235.0,
+      "serving_kcal": 517.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d077",
+      "name": "农家一碗香",
+      "aliases": [
+        "湖南一碗香",
+        "辣椒炒肉炒蛋"
+      ],
+      "name_en": "Hunan Bowl-scented Pork & Egg",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 170.0,
+      "serving_kcal": 425.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d078",
+      "name": "红烧狮子头",
+      "aliases": [
+        "四喜丸子",
+        "大肉丸子",
+        "狮子头"
+      ],
+      "name_en": "Braised Pork Meatballs",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 230.0,
+      "serving_kcal": 460.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d079",
+      "name": "蒜香排骨",
+      "aliases": [
+        "椒盐排骨",
+        "炸排骨"
+      ],
+      "name_en": "Garlic Pork Ribs",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 260.0,
+      "serving_kcal": 520.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d080",
+      "name": "烤脑花",
+      "aliases": [
+        "锡纸脑花",
+        "冒脑花",
+        "猪脑"
+      ],
+      "name_en": "Roasted Pig Brain",
+      "category": "meat",
+      "serving_g": 150.0,
+      "kcal": 145.0,
+      "serving_kcal": 217.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d081",
+      "name": "台式卤肉",
+      "aliases": [
+        "卤肉",
+        "卤肉浇头",
+        "肉燥"
+      ],
+      "name_en": "Taiwanese Braised Pork",
+      "category": "meat",
+      "serving_g": 150.0,
+      "kcal": 290.0,
+      "serving_kcal": 435.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d082",
+      "name": "盐水鸭",
+      "aliases": [
+        "南京盐水鸭"
+      ],
+      "name_en": "Nanjing Salted Duck",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 220.0,
+      "serving_kcal": 440.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d083",
+      "name": "黄焖鸡",
+      "aliases": [
+        "黄焖鸡米饭",
+        "浓汁黄焖鸡"
+      ],
+      "name_en": "Braised Chicken in Brown Sauce",
+      "category": "meat",
+      "serving_g": 300.0,
+      "kcal": 140.0,
+      "serving_kcal": 420.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d084",
+      "name": "粉蒸肉",
+      "aliases": [
+        "米粉肉",
+        "蒸肉"
+      ],
+      "name_en": "Steamed Pork with Rice Flour",
+      "category": "meat",
+      "serving_g": 200.0,
+      "kcal": 295.0,
+      "serving_kcal": 590.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d085",
+      "name": "东坡肘子",
+      "aliases": [
+        "红烧肘子",
+        "酱肘子",
+        "炖肘子",
+        "冰糖肘子"
+      ],
+      "name_en": "Dongpo Pork Shank",
+      "category": "meat",
+      "serving_g": 250.0,
+      "kcal": 320.0,
+      "serving_kcal": 800.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d086",
+      "name": "卤鸡腿",
+      "aliases": [
+        "红烧鸡腿",
+        "照烧鸡腿",
+        "酱鸡腿",
+        "琵琶腿"
+      ],
+      "name_en": "Braised Drumstick",
+      "category": "meat",
+      "serving_g": 150.0,
+      "kcal": 180.0,
+      "serving_kcal": 270.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d087",
+      "name": "地三鲜",
+      "aliases": [
+        "东北地三鲜"
+      ],
+      "name_en": "Di San Xian",
+      "category": "veggie",
+      "serving_g": 250.0,
+      "kcal": 135.0,
+      "serving_kcal": 337.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d088",
+      "name": "虎皮青椒",
+      "aliases": [
+        "虎皮尖椒",
+        "油淋辣椒"
+      ],
+      "name_en": "Tiger Skin Green Pepper",
+      "category": "veggie",
+      "serving_g": 180.0,
+      "kcal": 95.0,
+      "serving_kcal": 171.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d089",
+      "name": "上汤娃娃菜",
+      "aliases": [
+        "娃娃菜",
+        "皮蛋上汤娃娃菜"
+      ],
+      "name_en": "Baby Cabbage in Superior Broth",
+      "category": "veggie",
+      "serving_g": 250.0,
+      "kcal": 65.0,
+      "serving_kcal": 162.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d090",
+      "name": "蚝油生菜",
+      "aliases": [
+        "白灼生菜",
+        "炒生菜"
+      ],
+      "name_en": "Lettuce in Oyster Sauce",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 50.0,
+      "serving_kcal": 100.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d091",
+      "name": "清炒油麦菜",
+      "aliases": [
+        "蒜蓉油麦菜",
+        "豆豉鲮鱼油麦菜",
+        "油麦菜"
+      ],
+      "name_en": "Stir-fried Romaine Lettuce",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 55.0,
+      "serving_kcal": 110.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d092",
+      "name": "蒜蓉空心菜",
+      "aliases": [
+        "炒空心菜",
+        "空心菜",
+        "清炒空心菜"
+      ],
+      "name_en": "Stir-fried Water Spinach with Garlic",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 50.0,
+      "serving_kcal": 100.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d093",
+      "name": "苦瓜炒蛋",
+      "aliases": [
+        "苦瓜炒鸡蛋",
+        "凉瓜炒蛋"
+      ],
+      "name_en": "Bitter Melon Scrambled Eggs",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 110.0,
+      "serving_kcal": 220.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d094",
+      "name": "丝瓜炒蛋",
+      "aliases": [
+        "丝瓜炒鸡蛋"
+      ],
+      "name_en": "Loofah Scrambled Eggs",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 95.0,
+      "serving_kcal": 190.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d095",
+      "name": "韭黄炒蛋",
+      "aliases": [
+        "韭黄炒鸡蛋"
+      ],
+      "name_en": "Yellow Chives Scrambled Eggs",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 135.0,
+      "serving_kcal": 270.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d096",
+      "name": "莴笋炒肉",
+      "aliases": [
+        "莴笋肉片",
+        "清炒莴笋"
+      ],
+      "name_en": "Stir-fried Pork with Asparagus Lettuce",
+      "category": "veggie",
+      "serving_g": 220.0,
+      "kcal": 120.0,
+      "serving_kcal": 264.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d097",
+      "name": "荷兰豆炒腊肠",
+      "aliases": [
+        "荷兰豆炒香肠",
+        "清炒荷兰豆"
+      ],
+      "name_en": "Snow Peas with Chinese Sausage",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 165.0,
+      "serving_kcal": 330.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d098",
+      "name": "千页豆腐",
+      "aliases": [
+        "干锅千页豆腐",
+        "炒千页豆腐"
+      ],
+      "name_en": "Griddle Chiba Tofu",
+      "category": "veggie",
+      "serving_g": 220.0,
+      "kcal": 155.0,
+      "serving_kcal": 341.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d099",
+      "name": "铁板日本豆腐",
+      "aliases": [
+        "红烧日本豆腐",
+        "日本豆腐",
+        "脆皮日本豆腐"
+      ],
+      "name_en": "Sizzling Japanese Tofu",
+      "category": "veggie",
+      "serving_g": 220.0,
+      "kcal": 120.0,
+      "serving_kcal": 264.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d100",
+      "name": "拔丝地瓜",
+      "aliases": [
+        "拔丝红薯",
+        "拔丝苹果",
+        "拔丝芋头"
+      ],
+      "name_en": "Candied Sweet Potato",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 220.0,
+      "serving_kcal": 440.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d101",
+      "name": "酸豆角炒肉末",
+      "aliases": [
+        "肉末酸豆角",
+        "酸豆角肉末"
+      ],
+      "name_en": "Sour String Beans with Minced Pork",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 145.0,
+      "serving_kcal": 290.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d102",
+      "name": "蚂蚁上树",
+      "aliases": [
+        "肉沫粉丝",
+        "肉末粉丝"
+      ],
+      "name_en": "Ants Climbing a Tree",
+      "category": "veggie",
+      "serving_g": 220.0,
+      "kcal": 160.0,
+      "serving_kcal": 352.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d103",
+      "name": "蒜蓉金针菇",
+      "aliases": [
+        "蒸金针菇",
+        "锡纸金针菇",
+        "金针菇"
+      ],
+      "name_en": "Garlic Enoki Mushroom",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 70.0,
+      "serving_kcal": 140.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d104",
+      "name": "黑椒杏鲍菇",
+      "aliases": [
+        "炒杏鲍菇",
+        "手撕杏鲍菇",
+        "杏鲍菇"
+      ],
+      "name_en": "King Oyster Mushroom with Black Pepper",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 75.0,
+      "serving_kcal": 150.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d105",
+      "name": "醋溜白菜",
+      "aliases": [
+        "醋溜圆白菜",
+        "炒洋白菜"
+      ],
+      "name_en": "Sweet and Sour Chinese Cabbage",
+      "category": "veggie",
+      "serving_g": 220.0,
+      "kcal": 60.0,
+      "serving_kcal": 132.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d106",
+      "name": "皮蛋豆腐",
+      "aliases": [
+        "凉拌皮蛋",
+        "皮蛋拌豆腐"
+      ],
+      "name_en": "Preserved Egg with Tofu",
+      "category": "veggie",
+      "serving_g": 200.0,
+      "kcal": 90.0,
+      "serving_kcal": 180.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d107",
+      "name": "胡辣汤",
+      "aliases": [
+        "河南胡辣汤",
+        "牛肉胡辣汤",
+        "逍遥镇胡辣汤"
+      ],
+      "name_en": "Hulatang",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 65.0,
+      "serving_kcal": 227.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d108",
+      "name": "鸭血粉丝汤",
+      "aliases": [
+        "南京鸭血粉丝汤",
+        "鸭血粉丝"
+      ],
+      "name_en": "Duck Blood Soup with Vermicelli",
+      "category": "soup",
+      "serving_g": 400.0,
+      "kcal": 75.0,
+      "serving_kcal": 300.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d109",
+      "name": "羊杂汤",
+      "aliases": [
+        "羊杂碎",
+        "老北京羊杂汤"
+      ],
+      "name_en": "Sheep Offal Soup",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 85.0,
+      "serving_kcal": 297.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d110",
+      "name": "羊肉汤",
+      "aliases": [
+        "简阳羊肉汤",
+        "单县羊肉汤",
+        "清炖羊肉汤"
+      ],
+      "name_en": "Mutton Soup",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 80.0,
+      "serving_kcal": 280.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d111",
+      "name": "牛肉汤",
+      "aliases": [
+        "淮南牛肉汤",
+        "清炖牛肉汤"
+      ],
+      "name_en": "Beef Soup",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 70.0,
+      "serving_kcal": 245.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d112",
+      "name": "猪肚鸡汤",
+      "aliases": [
+        "胡椒猪肚鸡",
+        "猪肚鸡",
+        "猪肚包鸡"
+      ],
+      "name_en": "Pork Tripe and Chicken Soup",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 90.0,
+      "serving_kcal": 315.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d113",
+      "name": "山药排骨汤",
+      "aliases": [
+        "山药炖排骨",
+        "玉米排骨汤"
+      ],
+      "name_en": "Chinese Yam & Pork Rib Soup",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 75.0,
+      "serving_kcal": 262.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d114",
+      "name": "西湖牛肉羹",
+      "aliases": [
+        "牛肉羹"
+      ],
+      "name_en": "West Lake Beef Soup",
+      "category": "soup",
+      "serving_g": 300.0,
+      "kcal": 55.0,
+      "serving_kcal": 165.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d115",
+      "name": "酸汤肥牛",
+      "aliases": [
+        "金汤肥牛",
+        "酸汤肥牛卷"
+      ],
+      "name_en": "Fatty Beef in Hot and Sour Soup",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 140.0,
+      "serving_kcal": 490.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d116",
+      "name": "罗宋汤",
+      "aliases": [
+        "红菜汤",
+        "西式罗宋汤"
+      ],
+      "name_en": "Borscht",
+      "category": "soup",
+      "serving_g": 300.0,
+      "kcal": 60.0,
+      "serving_kcal": 180.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "d117",
+      "name": "乌鸡汤",
+      "aliases": [
+        "菌菇乌鸡汤",
+        "红枣乌鸡汤",
+        "清炖鸡汤"
+      ],
+      "name_en": "Black Bone Chicken Soup",
+      "category": "soup",
+      "serving_g": 350.0,
+      "kcal": 65.0,
+      "serving_kcal": 227.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n039",
+      "name": "螺蛳粉",
+      "aliases": [
+        "柳州螺蛳粉",
+        "加辣螺蛳粉",
+        "原汤螺蛳粉"
+      ],
+      "name_en": "River Snails Rice Noodles",
+      "category": "staple",
+      "serving_g": 450.0,
+      "kcal": 110.0,
+      "serving_kcal": 495.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n040",
+      "name": "过桥米线",
+      "aliases": [
+        "云南过桥米线",
+        "鸡汤米线",
+        "小锅米线"
+      ],
+      "name_en": "Crossing Bridge Rice Noodles",
+      "category": "staple",
+      "serving_g": 450.0,
+      "kcal": 95.0,
+      "serving_kcal": 427.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n041",
+      "name": "桂林米粉",
+      "aliases": [
+        "卤菜粉",
+        "叉烧米粉"
+      ],
+      "name_en": "Guilin Rice Noodles",
+      "category": "staple",
+      "serving_g": 350.0,
+      "kcal": 135.0,
+      "serving_kcal": 472.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n042",
+      "name": "新疆炒米粉",
+      "aliases": [
+        "鸡肉炒米粉",
+        "酱香炒米粉"
+      ],
+      "name_en": "Xinjiang Fried Rice Noodles",
+      "category": "staple",
+      "serving_g": 350.0,
+      "kcal": 175.0,
+      "serving_kcal": 612.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n043",
+      "name": "兰州牛肉拉面",
+      "aliases": [
+        "兰州拉面",
+        "牛肉拉面",
+        "一清二白牛肉面"
+      ],
+      "name_en": "Lanzhou Beef Lamian",
+      "category": "staple",
+      "serving_g": 450.0,
+      "kcal": 115.0,
+      "serving_kcal": 517.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n044",
+      "name": "重庆小面",
+      "aliases": [
+        "麻辣小面",
+        "豌杂面",
+        "豌豆杂酱面"
+      ],
+      "name_en": "Chongqing Noodles",
+      "category": "staple",
+      "serving_g": 350.0,
+      "kcal": 145.0,
+      "serving_kcal": 507.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n045",
+      "name": "河南烩面",
+      "aliases": [
+        "羊肉烩面",
+        "老汤烩面"
+      ],
+      "name_en": "Henan Stewed Noodles",
+      "category": "staple",
+      "serving_g": 450.0,
+      "kcal": 120.0,
+      "serving_kcal": 540.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n046",
+      "name": "刀削面",
+      "aliases": [
+        "牛肉刀削面",
+        "炸酱刀削面",
+        "山西刀削面"
+      ],
+      "name_en": "Daoxiao Sliced Noodles",
+      "category": "staple",
+      "serving_g": 400.0,
+      "kcal": 125.0,
+      "serving_kcal": 500.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n047",
+      "name": "油泼扯面",
+      "aliases": [
+        "油泼面",
+        "biangbiang面",
+        "油泼辣子面"
+      ],
+      "name_en": "Oil Sprinkled Noodles",
+      "category": "staple",
+      "serving_g": 350.0,
+      "kcal": 180.0,
+      "serving_kcal": 630.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n048",
+      "name": "臊子面",
+      "aliases": [
+        "岐山臊子面",
+        "肉臊子面"
+      ],
+      "name_en": "Qishan Saozi Noodles",
+      "category": "staple",
+      "serving_g": 400.0,
+      "kcal": 125.0,
+      "serving_kcal": 500.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n049",
+      "name": "葱油拌面",
+      "aliases": [
+        "开洋葱油拌面",
+        "老上海葱油拌面"
+      ],
+      "name_en": "Scallion Oil Mixed Noodles",
+      "category": "staple",
+      "serving_g": 220.0,
+      "kcal": 195.0,
+      "serving_kcal": 429.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n050",
+      "name": "干炒牛河",
+      "aliases": [
+        "广式干炒牛河",
+        "牛肉炒河粉",
+        "炒河粉"
+      ],
+      "name_en": "Fried Beef Flat Rice Noodles",
+      "category": "staple",
+      "serving_g": 350.0,
+      "kcal": 185.0,
+      "serving_kcal": 647.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n051",
+      "name": "肉夹馍",
+      "aliases": [
+        "腊汁肉夹馍",
+        "白吉馍肉夹馍",
+        "老潼关肉夹馍",
+        "陕西肉夹馍"
+      ],
+      "name_en": "Chinese Pork Burger Roujiamo",
+      "category": "staple",
+      "serving_g": 160.0,
+      "kcal": 260.0,
+      "serving_kcal": 416.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n052",
+      "name": "驴肉火烧",
+      "aliases": [
+        "保定驴肉火烧",
+        "河间驴肉火烧"
+      ],
+      "name_en": "Donkey Burger Huoshao",
+      "category": "staple",
+      "serving_g": 140.0,
+      "kcal": 275.0,
+      "serving_kcal": 385.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n053",
+      "name": "羊肉泡馍",
+      "aliases": [
+        "陕西泡馍",
+        "牛羊肉泡馍"
+      ],
+      "name_en": "Pita Bread Soaked in Lamb Soup",
+      "category": "staple",
+      "serving_g": 450.0,
+      "kcal": 140.0,
+      "serving_kcal": 630.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n054",
+      "name": "烤冷面",
+      "aliases": [
+        "东北烤冷面",
+        "加肠加蛋烤冷面"
+      ],
+      "name_en": "Grilled Cold Noodles",
+      "category": "staple",
+      "serving_g": 220.0,
+      "kcal": 215.0,
+      "serving_kcal": 473.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n055",
+      "name": "鸡蛋灌饼",
+      "aliases": [
+        "灌饼",
+        "加里脊鸡蛋灌饼"
+      ],
+      "name_en": "Egg Stuffed Pancake",
+      "category": "staple",
+      "serving_g": 180.0,
+      "kcal": 250.0,
+      "serving_kcal": 450.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n056",
+      "name": "酱香饼",
+      "aliases": [
+        "土家酱香饼",
+        "千层酱香饼"
+      ],
+      "name_en": "Tujia Sauce Pancake",
+      "category": "staple",
+      "serving_g": 150.0,
+      "kcal": 310.0,
+      "serving_kcal": 465.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n057",
+      "name": "土豆粉",
+      "aliases": [
+        "砂锅土豆粉",
+        "三鲜土豆粉"
+      ],
+      "name_en": "Potato Vermicelli",
+      "category": "staple",
+      "serving_g": 400.0,
+      "kcal": 105.0,
+      "serving_kcal": 420.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n058",
+      "name": "云吞面",
+      "aliases": [
+        "馄饨面",
+        "鲜虾云吞面"
+      ],
+      "name_en": "Wonton Noodles",
+      "category": "staple",
+      "serving_g": 400.0,
+      "kcal": 110.0,
+      "serving_kcal": 440.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n059",
+      "name": "牛肉锅贴",
+      "aliases": [
+        "鲜肉锅贴",
+        "锅贴",
+        "生煎锅贴"
+      ],
+      "name_en": "Beef Fried Dumplings",
+      "category": "staple",
+      "serving_g": 180.0,
+      "kcal": 245.0,
+      "serving_kcal": 441.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "n060",
+      "name": "关东煮",
+      "aliases": [
+        "罗森关东煮",
+        "711关东煮",
+        "便利店关东煮"
+      ],
+      "name_en": "Oden Assortment",
+      "category": "staple",
+      "serving_g": 300.0,
+      "kcal": 85.0,
+      "serving_kcal": 255.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w001",
+      "name": "吮指原味鸡",
+      "aliases": [
+        "原味鸡",
+        "炸鸡块",
+        "KFC原味鸡"
+      ],
+      "name_en": "Original Recipe Fried Chicken",
+      "category": "snack",
+      "serving_g": 140.0,
+      "kcal": 260.0,
+      "serving_kcal": 364.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w002",
+      "name": "麦辣鸡腿堡",
+      "aliases": [
+        "香辣鸡腿堡",
+        "板烧鸡腿堡",
+        "鸡腿堡"
+      ],
+      "name_en": "Spicy Chicken Burger",
+      "category": "snack",
+      "serving_g": 200.0,
+      "kcal": 255.0,
+      "serving_kcal": 510.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w003",
+      "name": "双层牛肉吉士堡",
+      "aliases": [
+        "巨无霸",
+        "吉士汉堡",
+        "双层吉士堡",
+        "牛肉汉堡"
+      ],
+      "name_en": "Double Cheeseburger",
+      "category": "snack",
+      "serving_g": 210.0,
+      "kcal": 260.0,
+      "serving_kcal": 546.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w004",
+      "name": "麦乐鸡",
+      "aliases": [
+        "上校鸡块",
+        "炸鸡块",
+        "鸡米花"
+      ],
+      "name_en": "Chicken Nuggets",
+      "category": "snack",
+      "serving_g": 100.0,
+      "kcal": 280.0,
+      "serving_kcal": 280.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w005",
+      "name": "蛋挞",
+      "aliases": [
+        "葡式蛋挞",
+        "KFC蛋挞"
+      ],
+      "name_en": "Portuguese Egg Tart",
+      "category": "snack",
+      "serving_g": 60.0,
+      "kcal": 375.0,
+      "serving_kcal": 225.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w006",
+      "name": "奥尔良烤翅",
+      "aliases": [
+        "新奥尔良烤翅",
+        "烤鸡翅"
+      ],
+      "name_en": "New Orleans Roast Chicken Wings",
+      "category": "snack",
+      "serving_g": 100.0,
+      "kcal": 210.0,
+      "serving_kcal": 210.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w007",
+      "name": "肉酱意大利面",
+      "aliases": [
+        "番茄肉酱意面",
+        "意面",
+        "肉酱面"
+      ],
+      "name_en": "Spaghetti Bolognese",
+      "category": "staple",
+      "serving_g": 300.0,
+      "kcal": 145.0,
+      "serving_kcal": 435.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w008",
+      "name": "奶油培根意面",
+      "aliases": [
+        "白酱意面",
+        "卡邦尼意面"
+      ],
+      "name_en": "Spaghetti Carbonara",
+      "category": "staple",
+      "serving_g": 300.0,
+      "kcal": 180.0,
+      "serving_kcal": 540.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w009",
+      "name": "玛格丽特披萨",
+      "aliases": [
+        "芝士披萨",
+        "番茄披萨"
+      ],
+      "name_en": "Margherita Pizza",
+      "category": "snack",
+      "serving_g": 180.0,
+      "kcal": 245.0,
+      "serving_kcal": 441.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w010",
+      "name": "凯撒沙拉",
+      "aliases": [
+        "凯撒鸡肉沙拉",
+        "轻食沙拉",
+        "鸡胸肉沙拉"
+      ],
+      "name_en": "Caesar Chicken Salad",
+      "category": "veggie",
+      "serving_g": 250.0,
+      "kcal": 110.0,
+      "serving_kcal": 275.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w011",
+      "name": "日式肥牛饭",
+      "aliases": [
+        "牛丼",
+        "吉野家牛肉饭",
+        "肥牛饭"
+      ],
+      "name_en": "Gyudon Japanese Beef Bowl",
+      "category": "staple",
+      "serving_g": 350.0,
+      "kcal": 165.0,
+      "serving_kcal": 577.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w012",
+      "name": "鳗鱼饭",
+      "aliases": [
+        "蒲烧鳗鱼饭",
+        "鳗重"
+      ],
+      "name_en": "Unadon Grilled Eel Bowl",
+      "category": "staple",
+      "serving_g": 300.0,
+      "kcal": 195.0,
+      "serving_kcal": 585.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w013",
+      "name": "豚骨拉面",
+      "aliases": [
+        "日式拉面",
+        "叉烧拉面",
+        "一兰拉面"
+      ],
+      "name_en": "Tonkotsu Ramen",
+      "category": "staple",
+      "serving_g": 450.0,
+      "kcal": 135.0,
+      "serving_kcal": 607.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w014",
+      "name": "三文鱼刺身",
+      "aliases": [
+        "厚切三文鱼",
+        "三文鱼生鱼片",
+        "刺身"
+      ],
+      "name_en": "Salmon Sashimi",
+      "category": "meat",
+      "serving_g": 120.0,
+      "kcal": 145.0,
+      "serving_kcal": 174.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w015",
+      "name": "加州卷",
+      "aliases": [
+        "花样寿司卷",
+        "反卷寿司"
+      ],
+      "name_en": "California Roll",
+      "category": "staple",
+      "serving_g": 180.0,
+      "kcal": 155.0,
+      "serving_kcal": 279.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w016",
+      "name": "石锅拌饭",
+      "aliases": [
+        "韩式拌饭",
+        "全州拌饭"
+      ],
+      "name_en": "Bibimbap Korean Mixed Rice",
+      "category": "staple",
+      "serving_g": 350.0,
+      "kcal": 150.0,
+      "serving_kcal": 525.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w017",
+      "name": "煮辛拉面",
+      "aliases": [
+        "辛拉面加蛋",
+        "韩式泡面"
+      ],
+      "name_en": "Korean Shin Ramyun with Egg",
+      "category": "staple",
+      "serving_g": 400.0,
+      "kcal": 115.0,
+      "serving_kcal": 460.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w018",
+      "name": "部队火锅",
+      "aliases": [
+        "韩式部队火锅",
+        "部队锅"
+      ],
+      "name_en": "Budae Jjigae Army Stew",
+      "category": "snack",
+      "serving_g": 400.0,
+      "kcal": 130.0,
+      "serving_kcal": 520.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w019",
+      "name": "即食鸡胸肉",
+      "aliases": [
+        "水煮鸡胸肉",
+        "低脂鸡胸肉",
+        "优形鸡胸肉"
+      ],
+      "name_en": "Ready-to-eat Chicken Breast",
+      "category": "meat",
+      "serving_g": 100.0,
+      "kcal": 115.0,
+      "serving_kcal": 115.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "w020",
+      "name": "贝果",
+      "aliases": [
+        "全麦贝果",
+        "低卡贝果",
+        "蓝莓贝果"
+      ],
+      "name_en": "Whole Wheat Bagel",
+      "category": "staple",
+      "serving_g": 90.0,
+      "kcal": 260.0,
+      "serving_kcal": 234.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b001",
+      "name": "生椰拿铁",
+      "aliases": [
+        "生椰",
+        "瑞幸生椰拿铁",
+        "冰生椰拿铁"
+      ],
+      "name_en": "Raw Coconut Latte",
+      "category": "drink",
+      "serving_g": 450.0,
+      "kcal": 45.0,
+      "serving_kcal": 202.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b002",
+      "name": "燕麦拿铁",
+      "aliases": [
+        "燕麦奶拿铁",
+        "Oatly拿铁"
+      ],
+      "name_en": "Oat Milk Latte",
+      "category": "drink",
+      "serving_g": 450.0,
+      "kcal": 42.0,
+      "serving_kcal": 189.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b003",
+      "name": "焦糖玛奇朵",
+      "aliases": [
+        "玛奇朵",
+        "热玛奇朵"
+      ],
+      "name_en": "Caramel Macchiato",
+      "category": "drink",
+      "serving_g": 400.0,
+      "kcal": 55.0,
+      "serving_kcal": 220.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b004",
+      "name": "抹茶拿铁",
+      "aliases": [
+        "抹茶奶绿",
+        "抹茶星冰乐"
+      ],
+      "name_en": "Matcha Latte",
+      "category": "drink",
+      "serving_g": 450.0,
+      "kcal": 60.0,
+      "serving_kcal": 270.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b005",
+      "name": "原叶鲜奶茶",
+      "aliases": [
+        "伯牙绝弦",
+        "茉莉奶绿",
+        "鲜奶茶"
+      ],
+      "name_en": "Fresh Leaf Milk Tea",
+      "category": "drink",
+      "serving_g": 500.0,
+      "kcal": 48.0,
+      "serving_kcal": 240.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b006",
+      "name": "多肉葡萄",
+      "aliases": [
+        "葡萄果茶",
+        "芝芝多肉葡萄"
+      ],
+      "name_en": "Grape Fruit Tea",
+      "category": "drink",
+      "serving_g": 500.0,
+      "kcal": 55.0,
+      "serving_kcal": 275.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b007",
+      "name": "杨枝甘露",
+      "aliases": [
+        "芒果杨枝甘露",
+        "茶百道杨枝甘露"
+      ],
+      "name_en": "Mango Pomelo Sago",
+      "category": "drink",
+      "serving_g": 500.0,
+      "kcal": 68.0,
+      "serving_kcal": 340.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b008",
+      "name": "鸭屎香柠檬茶",
+      "aliases": [
+        "暴打柠檬茶",
+        "手打柠檬茶",
+        "冻柠茶"
+      ],
+      "name_en": "Duck Shit Fragrance Lemon Tea",
+      "category": "drink",
+      "serving_g": 500.0,
+      "kcal": 32.0,
+      "serving_kcal": 160.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b009",
+      "name": "东方树叶",
+      "aliases": [
+        "东方树叶青柑普洱",
+        "三得利乌龙茶",
+        "三得利无糖乌龙茶"
+      ],
+      "name_en": "Oriental Leaf Sugar-Free Tea",
+      "category": "drink",
+      "serving_g": 500.0,
+      "kcal": 1.0,
+      "serving_kcal": 5.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b010",
+      "name": "元气森林",
+      "aliases": [
+        "白桃气泡水",
+        "零卡气泡水"
+      ],
+      "name_en": "Genki Forest Sparkling Water",
+      "category": "drink",
+      "serving_g": 480.0,
+      "kcal": 0.0,
+      "serving_kcal": 0.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b011",
+      "name": "椰汁",
+      "aliases": [
+        "椰子汁",
+        "椰树牌椰汁",
+        "生榨椰汁"
+      ],
+      "name_en": "Coconut Milk Beverage",
+      "category": "drink",
+      "serving_g": 245.0,
+      "kcal": 48.0,
+      "serving_kcal": 117.6,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "b012",
+      "name": "维他奶",
+      "aliases": [
+        "维他豆奶",
+        "原味豆奶"
+      ],
+      "name_en": "Vitasoy Soy Drink",
+      "category": "drink",
+      "serving_g": 250.0,
+      "kcal": 52.0,
+      "serving_kcal": 130.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s001",
+      "name": "提拉米苏",
+      "aliases": [
+        "提拉米苏蛋糕",
+        "意式提拉米苏"
+      ],
+      "name_en": "Tiramisu Cake",
+      "category": "dessert",
+      "serving_g": 100.0,
+      "kcal": 320.0,
+      "serving_kcal": 320.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s002",
+      "name": "巴斯克芝士",
+      "aliases": [
+        "巴斯克蛋糕",
+        "重芝士蛋糕"
+      ],
+      "name_en": "Basque Cheesecake",
+      "category": "dessert",
+      "serving_g": 100.0,
+      "kcal": 350.0,
+      "serving_kcal": 350.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s003",
+      "name": "可颂",
+      "aliases": [
+        "牛角包",
+        "羊角面包",
+        "法式可颂"
+      ],
+      "name_en": "Croissant",
+      "category": "dessert",
+      "serving_g": 65.0,
+      "kcal": 410.0,
+      "serving_kcal": 266.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s004",
+      "name": "菠萝包",
+      "aliases": [
+        "港式菠萝包",
+        "冰火菠萝油"
+      ],
+      "name_en": "Pineapple Bun",
+      "category": "dessert",
+      "serving_g": 85.0,
+      "kcal": 380.0,
+      "serving_kcal": 323.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s005",
+      "name": "鲜肉月饼",
+      "aliases": [
+        "苏式月饼",
+        "酥皮月饼"
+      ],
+      "name_en": "Suzhou Fresh Pork Mooncake",
+      "category": "dessert",
+      "serving_g": 80.0,
+      "kcal": 360.0,
+      "serving_kcal": 288.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s006",
+      "name": "蛋黄酥",
+      "aliases": [
+        "肉松蛋黄酥",
+        "红豆蛋黄酥"
+      ],
+      "name_en": "Egg Yolk Pastry",
+      "category": "dessert",
+      "serving_g": 60.0,
+      "kcal": 395.0,
+      "serving_kcal": 237.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s007",
+      "name": "奶油泡芙",
+      "aliases": [
+        "泡芙",
+        "冰淇淋泡芙"
+      ],
+      "name_en": "Cream Puff",
+      "category": "dessert",
+      "serving_g": 50.0,
+      "kcal": 310.0,
+      "serving_kcal": 155.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s008",
+      "name": "糖炒板栗",
+      "aliases": [
+        "板栗",
+        "熟板栗",
+        "栗子"
+      ],
+      "name_en": "Roasted Chestnuts",
+      "category": "dessert",
+      "serving_g": 120.0,
+      "kcal": 215.0,
+      "serving_kcal": 258.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s009",
+      "name": "牛肉干",
+      "aliases": [
+        "手撕牛肉干",
+        "风干牛肉"
+      ],
+      "name_en": "Dried Beef Jerky",
+      "category": "dessert",
+      "serving_g": 50.0,
+      "kcal": 380.0,
+      "serving_kcal": 190.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "s010",
+      "name": "开心果",
+      "aliases": [
+        "盐焗开心果"
+      ],
+      "name_en": "Pistachio Nuts",
+      "category": "dessert",
+      "serving_g": 30.0,
+      "kcal": 610.0,
+      "serving_kcal": 183.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f012",
+      "name": "新鲜蓝莓",
+      "aliases": [
+        "蓝莓",
+        "盒装蓝莓"
+      ],
+      "name_en": "Fresh Blueberries",
+      "category": "drink",
+      "serving_g": 125.0,
+      "kcal": 57.0,
+      "serving_kcal": 71.25,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f013",
+      "name": "阳光玫瑰青提",
+      "aliases": [
+        "阳光玫瑰",
+        "青提",
+        "夏黑葡萄"
+      ],
+      "name_en": "Shine Muscat Grapes",
+      "category": "drink",
+      "serving_g": 200.0,
+      "kcal": 65.0,
+      "serving_kcal": 130.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f014",
+      "name": "车厘子",
+      "aliases": [
+        "大樱桃",
+        "樱桃"
+      ],
+      "name_en": "Sweet Cherries",
+      "category": "drink",
+      "serving_g": 150.0,
+      "kcal": 63.0,
+      "serving_kcal": 94.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f015",
+      "name": "火龙果",
+      "aliases": [
+        "红心火龙果",
+        "白心火龙果"
+      ],
+      "name_en": "Dragon Fruit",
+      "category": "drink",
+      "serving_g": 250.0,
+      "kcal": 55.0,
+      "serving_kcal": 137.5,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f016",
+      "name": "山竹",
+      "aliases": [
+        "鲜山竹"
+      ],
+      "name_en": "Mangosteen",
+      "category": "drink",
+      "serving_g": 150.0,
+      "kcal": 68.0,
+      "serving_kcal": 102.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f017",
+      "name": "荔枝",
+      "aliases": [
+        "妃子笑荔枝",
+        "桂味荔枝",
+        "鲜荔枝"
+      ],
+      "name_en": "Fresh Lychee",
+      "category": "drink",
+      "serving_g": 180.0,
+      "kcal": 71.0,
+      "serving_kcal": 127.8,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f018",
+      "name": "哈密瓜",
+      "aliases": [
+        "新疆哈密瓜",
+        "甜瓜",
+        "蜜瓜"
+      ],
+      "name_en": "Hami Melon",
+      "category": "drink",
+      "serving_g": 250.0,
+      "kcal": 34.0,
+      "serving_kcal": 85.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f019",
+      "name": "柿子",
+      "aliases": [
+        "脆柿",
+        "甜柿",
+        "软柿子"
+      ],
+      "name_en": "Fresh Persimmon",
+      "category": "drink",
+      "serving_g": 180.0,
+      "kcal": 60.0,
+      "serving_kcal": 108.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f020",
+      "name": "柚子",
+      "aliases": [
+        "红心蜜柚",
+        "沙田柚",
+        "西柚"
+      ],
+      "name_en": "Pomelo Citrus",
+      "category": "drink",
+      "serving_g": 200.0,
+      "kcal": 42.0,
+      "serving_kcal": 84.0,
+      "source": "expanded_catalog / 标准油量与份量"
+    },
+    {
+      "id": "f021",
+      "name": "砂糖橘",
+      "aliases": [
+        "沙糖桔",
+        "小金桔",
+        "沃柑"
+      ],
+      "name_en": "Shatangju Mandarin",
+      "category": "drink",
+      "serving_g": 150.0,
+      "kcal": 48.0,
+      "serving_kcal": 72.0,
+      "source": "expanded_catalog / 标准油量与份量"
     }
   ]
 }
