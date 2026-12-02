@@ -90,6 +90,8 @@ public struct WidgetAnniversaryEntry: Codable, Hashable, Sendable, Identifiable 
     public var passedDays: Int
     /// 是否农历（决定文案里写不写「农历」）
     public var isLunar: Bool
+    /// 下一次周年的公历日期（供日历 UI 卡片展示月/日/星期；旧快照缺省为 nil）
+    public var nextDate: Date?
 
     public init(
         id: UUID,
@@ -97,7 +99,8 @@ public struct WidgetAnniversaryEntry: Codable, Hashable, Sendable, Identifiable 
         daysUntil: Int,
         yearsCount: Int,
         passedDays: Int,
-        isLunar: Bool
+        isLunar: Bool,
+        nextDate: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -105,6 +108,7 @@ public struct WidgetAnniversaryEntry: Codable, Hashable, Sendable, Identifiable 
         self.yearsCount = yearsCount
         self.passedDays = passedDays
         self.isLunar = isLunar
+        self.nextDate = nextDate
     }
 
     /// 倒计时文案。今天 / 明天 / N 天后。
@@ -235,23 +239,25 @@ public enum AnniversaryCountdown {
         now: Date,
         calendar: Calendar
     ) -> WidgetAnniversaryEntry {
-        WidgetAnniversaryEntry(
+        let next = nextAnniversaryDate(
+            targetDate: targetDate,
+            isLunar: isLunar,
+            now: now,
+            calendar: calendar
+        )
+        let today = calendar.startOfDay(for: now)
+        let nextDay = calendar.startOfDay(for: next)
+        let days = max(0, calendar.dateComponents([.day], from: today, to: nextDay).day ?? 0)
+        let startYear = calendar.component(.year, from: targetDate)
+        let nextYear = calendar.component(.year, from: next)
+        return WidgetAnniversaryEntry(
             id: id,
             title: title,
-            daysUntil: daysUntilNext(
-                targetDate: targetDate,
-                isLunar: isLunar,
-                now: now,
-                calendar: calendar
-            ),
-            yearsCount: yearsCount(
-                targetDate: targetDate,
-                isLunar: isLunar,
-                now: now,
-                calendar: calendar
-            ),
+            daysUntil: days,
+            yearsCount: max(1, nextYear - startYear),
             passedDays: passedDays(targetDate: targetDate, now: now, calendar: calendar),
-            isLunar: isLunar
+            isLunar: isLunar,
+            nextDate: next
         )
     }
 }

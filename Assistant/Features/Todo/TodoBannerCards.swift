@@ -140,10 +140,14 @@ struct TodoAnniversaryPrepBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
-                HStack(spacing: 8) {
-                    Image(systemName: "gift.fill")
-                        .font(.title3)
-                        .foregroundStyle(.pink)
+                HStack(spacing: 10) {
+                    AnniversaryCalendarTile(
+                        headerText: AnniversaryCalendarDateFormat.monthShortText(upcoming.targetDate),
+                        daysUntil: upcoming.daysUntil,
+                        footerText: AnniversaryCalendarDateFormat.weekdayText(upcoming.targetDate),
+                        compact: true
+                    )
+                    .frame(width: 50, height: 54)
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {

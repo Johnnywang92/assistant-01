@@ -259,4 +259,24 @@ final class WidgetHomeModelsTests: XCTestCase {
         XCTAssertEqual(entry(1).countdownText, "明天")
         XCTAssertEqual(entry(12).countdownText, "12 天后")
     }
+
+    func testEntryPopulatesNextDate() {
+        let target = date(2020, 12, 25)
+        let entry = AnniversaryCountdown.entry(
+            id: UUID(),
+            title: "圣诞纪念日",
+            targetDate: target,
+            isLunar: false,
+            now: now,
+            calendar: calendar
+        )
+        XCTAssertEqual(entry.daysUntil, 45)
+        XCTAssertEqual(entry.yearsCount, 6)
+        XCTAssertNotNil(entry.nextDate)
+        if let nextDate = entry.nextDate {
+            XCTAssertEqual(calendar.component(.year, from: nextDate), 2026)
+            XCTAssertEqual(calendar.component(.month, from: nextDate), 12)
+            XCTAssertEqual(calendar.component(.day, from: nextDate), 25)
+        }
+    }
 }
