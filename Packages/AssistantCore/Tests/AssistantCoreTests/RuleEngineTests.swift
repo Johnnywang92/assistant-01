@@ -35,6 +35,11 @@ final class RuleEngineTests: XCTestCase {
         XCTAssertEqual(p?.pickupCodes, ["75277806"])
         XCTAssertEqual(p?.station, "丰巢")
         XCTAssertEqual(p?.location, "安阁苑南区进门左侧丰巢柜3号柜")
+
+        let p2 = parcel("【丰巢】凭取件码69421316至安阁苑南区进门左侧丰巢柜3号柜取件。快递员及畅存规则p.fcbox.com/RxYKb。")
+        XCTAssertEqual(p2?.pickupCodes, ["69421316"])
+        XCTAssertEqual(p2?.station, "丰巢")
+        XCTAssertEqual(p2?.location, "安阁苑南区进门左侧丰巢柜3号柜")
     }
 
     func testCainiaoStoreFormat() {

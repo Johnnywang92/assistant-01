@@ -1184,16 +1184,39 @@ struct OmniboxPlanner {
     }
 
     private static func extractParcelTodo(from text: String) -> PlannedAction? {
-        guard let regex = try? NSRegularExpression(pattern: "取件码[^0-9]{0,6}([0-9]{4,8})"),
-              let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count)),
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if case .parcel(let info) = RuleEngine().parse(trimmed),
+           let code = info.pickupCodes.first {
+            var params: [String: String] = [
+                "title": TodoFormatter.parcelTitle(code: code, info: info),
+                "pickupCode": code,
+                "typeRaw": TodoType.parcel.rawValue,
+                "detail": trimmed,
+                "sourceText": trimmed
+            ]
+            if let loc = info.location, !loc.isEmpty { params["location"] = loc }
+            if let station = info.station, !station.isEmpty { params["station"] = station }
+            if let courier = info.courier, !courier.isEmpty { params["courier"] = courier }
+            return PlannedAction(
+                capability: .todoCreate,
+                params: params,
+                confidence: 0.92,
+                summary: Self.summary(for: .todoCreate, params: params)
+            )
+        }
+        guard let regex = try? NSRegularExpression(pattern: "取件码[^0-9A-Za-z]{0,6}([A-Za-z0-9]{4,12}(?:-[A-Za-z0-9]{1,8}){0,4})"),
+              let match = regex.firstMatch(in: trimmed, range: NSRange(location: 0, length: trimmed.utf16.count)),
               match.range(at: 1).location != NSNotFound,
-              let range = Range(match.range(at: 1), in: text) else {
+              let range = Range(match.range(at: 1), in: trimmed) else {
             return nil
         }
-        let code = String(text[range])
+        let code = String(trimmed[range])
         let params: [String: String] = [
             "title": "取快递（取件码 \(code)）",
-            "detail": text.trimmingCharacters(in: .whitespacesAndNewlines)
+            "pickupCode": code,
+            "typeRaw": TodoType.parcel.rawValue,
+            "detail": trimmed,
+            "sourceText": trimmed
         ]
         return PlannedAction(
             capability: .todoCreate,

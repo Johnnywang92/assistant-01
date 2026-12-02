@@ -77,6 +77,9 @@ struct AddTodoSheet: View {
     @State private var detectedClipboardType: TodoType?
     @State private var detectedPickupCode: String?
     @State private var detectedStation: String?
+    @State private var detectedLocation: String?
+    @State private var detectedCourier: String?
+    @State private var detectedTitle: String?
 
     // 智能识别文本
     @State private var importText: String = ""
@@ -534,6 +537,12 @@ struct AddTodoSheet: View {
         guard let clip = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty else { return }
         guard clip.count <= 350 else { return }
 
+        detectedPickupCode = nil
+        detectedStation = nil
+        detectedLocation = nil
+        detectedCourier = nil
+        detectedTitle = nil
+
         let isReturn = clip.contains("退货") || clip.contains("寄件") || clip.contains("售后") || clip.contains("上门取件") || clip.contains("换货") || clip.contains("退款")
         let isParcel = clip.contains("取件") || clip.contains("驿站") || clip.contains("丰巢") || clip.contains("自提") || clip.contains("快递") || clip.contains("包裹")
         let isBill = clip.contains("账单") || clip.contains("还款") || clip.contains("扣款") || clip.contains("应还")
@@ -551,14 +560,38 @@ struct AddTodoSheet: View {
             if clip.contains("顺丰") { detectedStation = "顺丰速运" }
             else if clip.contains("京东") { detectedStation = "京东快递" }
             else if clip.contains("菜鸟") { detectedStation = "菜鸟驿站" }
-        } else if isParcel {
+            return
+        }
+
+        // 优先走 AssistantCore 的 RuleEngine 统一解析（覆盖丰巢 6~8 位纯数字取件码、具体柜号如「安阁苑南区进门左侧丰巢柜3号柜」与驿站多段码）
+        let outcome = RuleEngine().parse(clip)
+        if case .parcel(let info) = outcome {
             detectedClipboardText = clip
             detectedClipboardType = .parcel
-            if let regex = try? NSRegularExpression(pattern: "([0-9A-Za-z]+[-号][0-9A-Za-z]+[-号]?[0-9A-Za-z]*)", options: []) {
-                if let match = regex.firstMatch(in: clip, options: [], range: NSRange(location: 0, length: clip.utf16.count)) {
-                    if let range = Range(match.range(at: 1), in: clip) {
-                        detectedPickupCode = String(clip[range])
-                    }
+            detectedPickupCode = info.pickupCodes.first
+            detectedLocation = info.location
+            detectedStation = info.location ?? info.station
+            detectedCourier = info.courier
+            if let code = info.pickupCodes.first {
+                detectedTitle = TodoFormatter.parcelTitle(code: code, info: info)
+            }
+            return
+        }
+
+        if isParcel {
+            detectedClipboardText = clip
+            detectedClipboardType = .parcel
+            // 兜底提取：先匹配取件码关键词后的纯数字/多段码，再匹配常见连字符取件码
+            let fallbackPatterns = [
+                "(?:取件码|提货码|取货码|凭)\\s*(?:为|是|:|：)?\\s*([A-Za-z0-9]{4,12}(?:-[A-Za-z0-9]{1,8}){0,4})",
+                "([0-9A-Za-z]+[-号][0-9A-Za-z]+[-号]?[0-9A-Za-z]*)"
+            ]
+            for pattern in fallbackPatterns {
+                if let regex = try? NSRegularExpression(pattern: pattern, options: []),
+                   let match = regex.firstMatch(in: clip, options: [], range: NSRange(location: 0, length: clip.utf16.count)),
+                   let range = Range(match.range(at: 1), in: clip) {
+                    detectedPickupCode = String(clip[range])
+                    break
                 }
             }
             if clip.contains("菜鸟") { detectedStation = "菜鸟驿站" }
@@ -591,6 +624,12 @@ struct AddTodoSheet: View {
             type = .parcel
             if let code = detectedPickupCode {
                 pickupCode = code
+            }
+            if let parsedTitle = detectedTitle, !parsedTitle.isEmpty {
+                title = parsedTitle
+            } else if let courier = detectedCourier, !courier.isEmpty {
+                title = "\(courier)快递"
+            } else if detectedPickupCode != nil {
                 if clip.contains("顺丰") { title = "顺丰快递" }
                 else if clip.contains("京东") { title = "京东快递" }
                 else if clip.contains("中通") { title = "中通快递" }
@@ -599,10 +638,13 @@ struct AddTodoSheet: View {
             } else {
                 title = "待取快递"
             }
-            if let st = detectedStation {
+            if let loc = detectedLocation, !loc.isEmpty {
+                station = loc
+            } else if let st = detectedStation, !st.isEmpty {
                 station = st
             }
             detail = clip
+            recognizedRawText = clip
         } else if detectedClipboardType == .bill {
             onCategoryChanged(.alert)
             type = .bill
@@ -1386,13 +1428,24 @@ struct AddTodoSheet: View {
 
         let minOrder = TodoItem.minimumSortOrder(in: context)
 
+        let resolvedCourier: String? = {
+            guard type == .parcel || type == .returnParcel else { return nil }
+            if let c = detectedCourier, !c.isEmpty { return c }
+            let genericTitles: Set<String> = ["待取快递", "待取快递包裹", "网购退货寄件", "网购待退货"]
+            if !genericTitles.contains(finalTitle),
+               (finalTitle.contains("顺丰") || finalTitle.contains("京东") || finalTitle.contains("中通") || finalTitle.contains("圆通") || finalTitle.contains("韵达") || finalTitle.contains("申通") || finalTitle.contains("极兔") || finalTitle.contains("邮政") || finalTitle.contains("德邦")) {
+                return finalTitle
+            }
+            return nil
+        }()
+
         let item = TodoItem(
             type: type,
             status: .active,
             title: finalTitle,
             detail: trimmedDetail.isEmpty ? nil : trimmedDetail,
             pickupCode: trimmedCode.isEmpty ? nil : trimmedCode,
-            courier: (type == .parcel || type == .returnParcel) ? (finalTitle.contains("快递") || finalTitle.contains("速递") || finalTitle.contains("顺丰") ? finalTitle : nil) : nil,
+            courier: resolvedCourier,
             station: trimmedStation.isEmpty ? nil : trimmedStation,
             location: trimmedStation.isEmpty ? nil : trimmedStation,
             dueAt: hasDueDate ? dueDate : nil,
