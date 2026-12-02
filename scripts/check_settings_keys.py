@@ -39,6 +39,7 @@ EXEMPT = {
     "llm_remote_ollama_model": "与 endpoint 同族：指向本机局域网上的模型，换机需重选",
     "llm_selected_model_preset_v1": "同上，预设跟着本机可用的模型走",
     "webdav_sync_config_v1": "外部服务器地址与账号；密码在 Keychain，单独迁移只得到半个配置",
+    "app_renew_server_url_v1": "Mac 局域网/Tailscale 续签服务地址；鉴权 Token 在本机 Keychain，属本机网络环境配置",
     "password_vault_purge_pending_v1": "明文清理的一次性待办标记",
     # --- 只读的历史键：值已被更细的键取代，登记回去反而会让旧迁移再跑一遍 ---
     "user_off_work_hour": "旧版只存小时的下班时间，仅两处一次性升级在读取；"
@@ -84,6 +85,21 @@ EXEMPT = {
     "departure_checklist_seeded": "一次性播种标记",
     "todo_home_category_work_migrated_v1": "一次性迁移标记",
     "todo_home_category_other_migrated_v1": "一次性迁移标记",
+    "inbox_memo_txt_migrated_v1": "备忘录 txt 一次性迁移标记",
+    "evening_wrap_up_state_v1": "晚间收口卡当日展示与忽略运行态，跨天失效",
+    "micro_insight_history_state_v1": "即时微洞察本地当日频控与历史状态缓存",
+    "business_trip_active_session_v1": "进行中的出差模式本地会话状态",
+    "business_trip_recent_sessions_v1": "最近出差模式会话记录缓存",
+    "leisure_trip_active_session_v1": "进行中的旅游模式本地会话状态",
+    "leisure_trip_recent_sessions_v1": "最近旅游模式会话记录缓存",
+    "retention_metrics_store_v1": "本机留存与功能使用埋点统计存储，非用户偏好",
+    # --- 端侧灰度/回滚功能开关（RetentionFeatureFlags，本地实验控制，不随备份迁移）---
+    "retention_flag_micro_insight_enabled": "端侧灰度开关：即时微洞察",
+    "retention_flag_micro_insight_daily_cap": "端侧灰度参数：每日微洞察触发上限",
+    "retention_flag_user_profile_prompt_block_enabled": "端侧灰度开关：用户画像 PromptBlock",
+    "retention_flag_evening_wrap_up_enabled": "端侧灰度开关：晚间 15 秒收口卡",
+    "retention_flag_cross_domain_report_enabled": "端侧灰度开关：周报跨领域洞察",
+    "retention_flag_memory_distillation_enabled": "端侧灰度开关：MemoryFact 蒸馏管道",
     # --- 跨进程桥接缓存（App Group，不是用户偏好）---
     "widget_shared_snapshot_v1": "小组件共享快照",
     "widget_pending_commands_v1": "小组件待处理指令队列",
