@@ -8,6 +8,7 @@ struct AnniversaryManagementView: View {
     @Query(sort: \AnniversaryItem.targetDate) private var anniversaries: [AnniversaryItem]
 
     @State private var showingAddSheet = false
+    @State private var isAllListExpanded = false
 
     private var sortedAnniversaries: [AnniversaryItem] {
         anniversaries.sorted { lhs, rhs in
@@ -40,14 +41,40 @@ struct AnniversaryManagementView: View {
                         .listRowBackground(Color.clear)
                 }
 
-                Section("全部纪念日") {
-                    ForEach(sortedAnniversaries) { item in
-                        AnniversaryCardRow(item: item)
-                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
+                Section {
+                    if isAllListExpanded {
+                        ForEach(sortedAnniversaries) { item in
+                            AnniversaryCardRow(item: item)
+                                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
+                        }
+                        .onDelete(perform: deleteItems)
                     }
-                    .onDelete(perform: deleteItems)
+                } header: {
+                    Button {
+                        Haptic.selection()
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                            isAllListExpanded.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("全部纪念日（\(sortedAnniversaries.count)）")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(isAllListExpanded ? "收起" : "展开")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.bold())
+                                .foregroundStyle(.tertiary)
+                                .rotationEffect(.degrees(isAllListExpanded ? 90 : 0))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .textCase(nil)
                 }
             }
         }
@@ -120,17 +147,17 @@ private struct AnniversaryFlipCalendarDeck: View {
                             RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
                                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
                         )
-                        .padding(.horizontal, 10)
-                        .offset(y: 10)
+                        .padding(.horizontal, 12)
+                        .offset(y: 13)
 
                     RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
-                        .fill(AppColor.surface.opacity(0.85))
+                        .fill(AppColor.surface.opacity(0.86))
                         .overlay(
                             RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
                                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                         )
-                        .padding(.horizontal, 5)
-                        .offset(y: 5)
+                        .padding(.horizontal, 6)
+                        .offset(y: 7)
                 }
 
                 // 下层待显露页
@@ -280,18 +307,18 @@ private struct AnniversaryFlipCalendarDeck: View {
         let accent = accentColor(for: item)
         return VStack(spacing: 0) {
             // 台历顶部色带 + 双装订环
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 ringHole
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     Image(systemName: categoryIcon(for: item))
-                        .font(.caption2.bold())
-                    Text(L10n.tr(item.category))
                         .font(.caption.bold())
+                    Text(L10n.tr(item.category))
+                        .font(.subheadline.bold())
                     if item.isLunar {
                         Text("农历")
                             .font(.caption2.bold())
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
                             .background(Capsule().fill(.white.opacity(0.24)))
                     }
                 }
@@ -300,14 +327,14 @@ private struct AnniversaryFlipCalendarDeck: View {
                 Spacer(minLength: 4)
 
                 Text(AnniversaryCalendarDateFormat.fullCalendarDateText(item.nextAnniversaryDate))
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.95))
                     .lineLimit(1)
 
                 ringHole
             }
             .padding(.horizontal, AppSpacing.md)
-            .padding(.vertical, 10)
+            .padding(.vertical, 13)
             .background(
                 LinearGradient(
                     colors: [accent, accent.opacity(0.84)],
@@ -316,69 +343,87 @@ private struct AnniversaryFlipCalendarDeck: View {
                 )
             )
 
-            // 日历纸面主体（带居中大字倒计时与横折线）
+            // 日历纸面主体（饱满台历比例，居中大字倒计时 + 起始日期与备注）
             ZStack {
                 AppColor.surface
 
+                // 台历纸面中缝横折线
                 Rectangle()
-                    .fill(Color.primary.opacity(0.05))
+                    .fill(Color.primary.opacity(0.055))
                     .frame(height: 0.75)
 
-                VStack(spacing: 6) {
+                VStack(spacing: 12) {
                     Text(L10n.tr(item.title))
-                        .font(.headline.bold())
+                        .font(.title3.bold())
                         .foregroundStyle(AppColor.text)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
 
                     if item.daysUntilNext == 0 {
                         Text("今天")
-                            .font(.system(size: 42, weight: .heavy, design: .rounded))
+                            .font(.system(size: 56, weight: .heavy, design: .rounded))
                             .foregroundStyle(accent)
+                            .padding(.vertical, 4)
                     } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(item.daysUntilNext)")
-                                .font(.system(size: 46, weight: .bold, design: .rounded))
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(AppColor.text)
+                                .minimumScaleFactor(0.75)
+                                .lineLimit(1)
                             Text("天后")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.headline.weight(.semibold))
                                 .foregroundStyle(AppColor.secondaryText)
                         }
                     }
 
                     HStack(spacing: 8) {
                         Text("第 \(item.nextYearsCount) 年")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
+                            .font(.caption.bold())
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
                             .background(Capsule().fill(accent.opacity(0.14)))
                             .foregroundStyle(accent)
 
                         Text("已走过 \(item.passedDays) 天")
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundStyle(AppColor.secondaryText)
                     }
+
+                    VStack(spacing: 3) {
+                        Text("起始 \(item.targetDate, format: .dateTime.year().month().day())")
+                            .font(.caption2)
+                            .foregroundStyle(AppColor.secondaryText.opacity(0.85))
+                        if let notes = item.notes, !notes.isEmpty {
+                            Text(notes)
+                                .font(.caption2)
+                                .foregroundStyle(AppColor.secondaryText)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.top, 2)
                 }
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, 16)
+                .padding(.horizontal, AppSpacing.lg)
+                .padding(.vertical, 26)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 224)
         }
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
                 .strokeBorder(accent.opacity(0.24), lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 4)
+        .shadow(color: Color.black.opacity(0.09), radius: 10, x: 0, y: 5)
     }
 
     private var ringHole: some View {
         Circle()
-            .fill(Color.white.opacity(0.9))
-            .frame(width: 7, height: 7)
+            .fill(Color.white.opacity(0.92))
+            .frame(width: 8.5, height: 8.5)
             .overlay(
                 Circle()
-                    .strokeBorder(Color.black.opacity(0.18), lineWidth: 0.5)
+                    .strokeBorder(Color.black.opacity(0.18), lineWidth: 0.6)
             )
     }
 

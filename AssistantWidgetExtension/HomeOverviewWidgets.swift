@@ -317,86 +317,69 @@ struct AnniversaryCountdownWidgetView: View {
                 )
             )
 
-            // 日历纸面主体
-            ZStack {
-                Color(.systemBackground)
-
-                Rectangle()
-                    .fill(Color.primary.opacity(0.06))
-                    .frame(height: 0.75)
-
-                VStack(spacing: 3) {
-                    Text(current.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color(.label))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-
-                    if current.daysUntil == 0 {
-                        Text("今天")
-                            .font(.system(size: 34, weight: .heavy, design: .rounded))
-                            .foregroundStyle(WidgetTheme.anniversaryAccent)
-                            .lineLimit(1)
-                    } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text("\(current.daysUntil)")
-                                .font(.system(size: 40, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .contentTransition(.numericText())
-                                .foregroundStyle(Color(.label))
-                                .minimumScaleFactor(0.6)
-                                .lineLimit(1)
-                            Text("天后")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color(.secondaryLabel))
-                        }
-                    }
-
-                    if entries.count > 1 {
-                        HStack(spacing: 4) {
-                            Text(current.yearsCount > 1
-                                 ? "第\(current.yearsCount)年 · \(current.passedDays)天"
-                                 : "已伴 \(current.passedDays) 天")
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundStyle(Color(.secondaryLabel))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-
-                            Spacer(minLength: 2)
-
-                            Button(intent: FlipAnniversaryWidgetIntent(step: 1)) {
-                                HStack(spacing: 2) {
-                                    Text("\(safeIndex + 1)/\(entries.count)")
-                                        .font(.system(size: 8.5, weight: .semibold, design: .rounded))
-                                        .monospacedDigit()
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 7.5, weight: .bold))
-                                }
-                                .foregroundStyle(WidgetTheme.anniversaryAccent)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(WidgetTheme.anniversaryAccent.opacity(0.12)))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    } else {
-                        Text(current.yearsCount > 1
-                             ? "第 \(current.yearsCount) 年 · 已伴 \(current.passedDays) 天"
-                             : "已相伴 \(current.passedDays) 天")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(Color(.secondaryLabel))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
+            // 日历纸面主体（多条纪念日时点纸面直接原地翻页，点顶部色带打开 App）
+            if entries.count > 1 {
+                Button(intent: FlipAnniversaryWidgetIntent(step: 1)) {
+                    smallPaperBody(current)
                 }
-                .id(current.id)
-                .transition(.push(from: .bottom))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .buttonStyle(.plain)
+            } else {
+                smallPaperBody(current)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func smallPaperBody(_ current: WidgetAnniversaryEntry) -> some View {
+        ZStack {
+            Color(.systemBackground)
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.06))
+                .frame(height: 0.75)
+
+            VStack(spacing: 3) {
+                Text(current.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(.label))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                if current.daysUntil == 0 {
+                    Text("今天")
+                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .foregroundStyle(WidgetTheme.anniversaryAccent)
+                        .lineLimit(1)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(current.daysUntil)")
+                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(Color(.label))
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+                        Text("天后")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color(.secondaryLabel))
+                    }
+                }
+
+                Text(current.yearsCount > 1
+                     ? "第 \(current.yearsCount) 年 · 已伴 \(current.passedDays) 天"
+                     : "已相伴 \(current.passedDays) 天")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color(.secondaryLabel))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .id(current.id)
+            .transition(.push(from: .bottom))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
 
     // MARK: 中号（4×2 全铺横向台历卡片，无外围白边）
@@ -404,7 +387,7 @@ struct AnniversaryCountdownWidgetView: View {
     @ViewBuilder
     private func mediumCalendarCard(_ current: WidgetAnniversaryEntry) -> some View {
         VStack(spacing: 0) {
-            // 顶部整宽日历色带 + 装订孔 + 翻页按钮
+            // 顶部整宽日历色带 + 装订孔（点击顶部色带打开 App 纪念日页）
             HStack(spacing: 6) {
                 ringHole
 
@@ -432,23 +415,6 @@ struct AnniversaryCountdownWidgetView: View {
                         .lineLimit(1)
                 }
 
-                if entries.count > 1 {
-                    Button(intent: FlipAnniversaryWidgetIntent(step: 1)) {
-                        HStack(spacing: 2) {
-                            Text("\(safeIndex + 1)/\(entries.count)")
-                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 8, weight: .bold))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(.white.opacity(0.22)))
-                    }
-                    .buttonStyle(.plain)
-                }
-
                 ringHole
             }
             .padding(.horizontal, 16)
@@ -462,101 +428,113 @@ struct AnniversaryCountdownWidgetView: View {
                 )
             )
 
-            // 日历纸面主体：左侧大号倒计时 + 右侧详情与后续纪念日
-            HStack(spacing: 14) {
-                // 左侧大号倒计时
-                VStack(spacing: 2) {
-                    if current.daysUntil == 0 {
-                        Text("今天")
-                            .font(.system(size: 32, weight: .heavy, design: .rounded))
-                            .foregroundStyle(WidgetTheme.anniversaryAccent)
-                            .lineLimit(1)
-                    } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text("\(current.daysUntil)")
-                                .font(.system(size: 38, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .contentTransition(.numericText())
-                                .foregroundStyle(Color(.label))
-                                .minimumScaleFactor(0.6)
-                                .lineLimit(1)
-                            Text("天")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color(.secondaryLabel))
-                        }
-                    }
+            // 日历纸面主体（多条纪念日时点纸面直接原地翻页）
+            if entries.count > 1 {
+                Button(intent: FlipAnniversaryWidgetIntent(step: 1)) {
+                    mediumPaperBody(current)
+                }
+                .buttonStyle(.plain)
+            } else {
+                mediumPaperBody(current)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
-                    Text(current.daysUntil == 0 ? "第 \(current.yearsCount) 年" : "天后 · 第\(current.yearsCount)年")
-                        .font(.system(size: 10, weight: .semibold))
+    private func mediumPaperBody(_ current: WidgetAnniversaryEntry) -> some View {
+        HStack(spacing: 14) {
+            // 左侧大号倒计时
+            VStack(spacing: 2) {
+                if current.daysUntil == 0 {
+                    Text("今天")
+                        .font(.system(size: 32, weight: .heavy, design: .rounded))
                         .foregroundStyle(WidgetTheme.anniversaryAccent)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(current.daysUntil)")
+                            .font(.system(size: 38, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(Color(.label))
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+                        Text("天")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color(.secondaryLabel))
+                    }
                 }
-                .frame(width: 92)
 
-                Rectangle()
-                    .fill(Color.primary.opacity(0.08))
-                    .frame(width: 0.75)
-                    .padding(.vertical, 6)
+                Text(current.daysUntil == 0 ? "第 \(current.yearsCount) 年" : "天后 · 第\(current.yearsCount)年")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(WidgetTheme.anniversaryAccent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(width: 92)
 
-                // 右侧标题、里程碑与后续预告
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(current.title)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color(.label))
-                        .lineLimit(1)
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(width: 0.75)
+                .padding(.vertical, 6)
 
-                    Text("已相伴 \(current.passedDays) 天")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(Color(.secondaryLabel))
-                        .lineLimit(1)
+            // 右侧标题、里程碑与后续预告
+            VStack(alignment: .leading, spacing: 4) {
+                Text(current.title)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Color(.label))
+                    .lineLimit(1)
 
-                    let others = rotatedOthers.prefix(2)
-                    if !others.isEmpty {
-                        Divider().opacity(0.45).padding(.vertical, 2)
-                        VStack(alignment: .leading, spacing: 3) {
-                            ForEach(Array(others)) { item in
-                                HStack(spacing: 5) {
-                                    if let nextDate = item.nextDate {
-                                        Text(AnniversaryCalendarDateFormat.monthDayText(nextDate))
-                                            .font(.system(size: 9, weight: .semibold, design: .rounded))
-                                            .foregroundStyle(WidgetTheme.anniversaryAccent)
-                                            .padding(.horizontal, 4)
-                                            .padding(.vertical, 1)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                    .fill(WidgetTheme.anniversaryAccent.opacity(0.12))
-                                            )
-                                    } else {
-                                        Circle()
-                                            .fill(WidgetTheme.anniversaryAccent.opacity(0.6))
-                                            .frame(width: 4, height: 4)
-                                    }
+                Text("已相伴 \(current.passedDays) 天")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color(.secondaryLabel))
+                    .lineLimit(1)
 
-                                    Text(item.title)
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(Color(.secondaryLabel))
-                                        .lineLimit(1)
-                                    Spacer(minLength: 0)
-                                    Text(item.countdownText)
-                                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(Color(.tertiaryLabel))
+                let others = rotatedOthers.prefix(2)
+                if !others.isEmpty {
+                    Divider().opacity(0.45).padding(.vertical, 2)
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(others)) { item in
+                            HStack(spacing: 5) {
+                                if let nextDate = item.nextDate {
+                                    Text(AnniversaryCalendarDateFormat.monthDayText(nextDate))
+                                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(WidgetTheme.anniversaryAccent)
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(WidgetTheme.anniversaryAccent.opacity(0.12))
+                                        )
+                                } else {
+                                    Circle()
+                                        .fill(WidgetTheme.anniversaryAccent.opacity(0.6))
+                                        .frame(width: 4, height: 4)
                                 }
+
+                                Text(item.title)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Color(.secondaryLabel))
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
+                                Text(item.countdownText)
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(Color(.tertiaryLabel))
                             }
                         }
                     }
-
-                    Spacer(minLength: 0)
                 }
+
+                Spacer(minLength: 0)
             }
-            .id(current.id)
-            .transition(.push(from: .bottom))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemBackground))
         }
+        .id(current.id)
+        .transition(.push(from: .bottom))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground))
+        .contentShape(Rectangle())
     }
 
     private var ringHole: some View {

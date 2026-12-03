@@ -34,9 +34,49 @@ if [[ "$INSTALL_ONLY" -eq 0 ]]; then
   xcodegen generate --quiet
   [[ "${1:-}" == "--generate" ]] && { echo "已生成 Assistant.xcodeproj"; exit 0; }
 
-  # 若指定 --clean-profile，清理 Xcode 本地缓存的该 bundle ID 描述文件，强制向苹果申请最新 7 天 profile
+  # 自动续签判断（方案 A）：
+  # 1) 显式传 --clean-profile 时，强制全量清理描述文件与构建缓存；
+  # 2) 普通安装时，若当前描述文件剩余有效期不足 6 天（距上次续签超 24 小时），
+  #    仅清理旧 .mobileprovision 缓存并续满 7 天，保留编译中间产物以保持增量编译速度。
+  FORCE_CLEAN_PROFILE=0
+  NEED_RENEW_PROFILE=0
   if [[ "${1:-}" == "--clean-profile" ]]; then
-    echo "▶ 清理 Xcode 描述文件缓存以确保生成最新 7 天证书…"
+    FORCE_CLEAN_PROFILE=1
+    NEED_RENEW_PROFILE=1
+  else
+    CURRENT_EXPIRY_TS=0
+    if [[ -f "$APP/embedded.mobileprovision" ]]; then
+      CURRENT_EXPIRY_TS=$(python3 -c "
+import plistlib, sys
+try:
+    with open('$APP/embedded.mobileprovision', 'rb') as f:
+        content = f.read()
+    s = content.find(b'<?xml')
+    e = content.find(b'</plist>') + 8
+    if s != -1 and e != -1:
+        data = plistlib.loads(content[s:e])
+        print(int(data['ExpirationDate'].timestamp()))
+        sys.exit(0)
+except Exception:
+    pass
+sys.exit(1)
+" 2>/dev/null || echo 0)
+    elif [[ -f "$BUILD_DIR/.profile_expiration_timestamp" ]]; then
+      CURRENT_EXPIRY_TS=$(cat "$BUILD_DIR/.profile_expiration_timestamp" 2>/dev/null || echo 0)
+    fi
+    NOW_TS=$(date +%s)
+    REMAINING_SEC=$((CURRENT_EXPIRY_TS - NOW_TS))
+    if [[ "$CURRENT_EXPIRY_TS" -le 0 || "$REMAINING_SEC" -lt $((6 * 86400)) ]]; then
+      NEED_RENEW_PROFILE=1
+    fi
+  fi
+
+  if [[ "$NEED_RENEW_PROFILE" -eq 1 ]]; then
+    if [[ "$FORCE_CLEAN_PROFILE" -eq 1 ]]; then
+      echo "▶ 清理 Xcode 描述文件与编译缓存，强制申请最新 7 天签名…"
+    else
+      echo "▶ 当前签名剩余不足 6 天，顺手清理旧描述文件并续满 7 天（保留增量编译缓存）…"
+    fi
     for pdir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
       if [[ -d "$pdir" ]]; then
         find "$pdir" -name "*.mobileprovision" 2>/dev/null | while read -r p; do
@@ -46,7 +86,11 @@ if [[ "$INSTALL_ONLY" -eq 0 ]]; then
         done
       fi
     done
-    rm -rf "$BUILD_DIR/Build/Intermediates.noindex" "$BUILD_DIR/Build/Products"
+    if [[ "$FORCE_CLEAN_PROFILE" -eq 1 ]]; then
+      rm -rf "$BUILD_DIR/Build/Intermediates.noindex" "$BUILD_DIR/Build/Products"
+    elif [[ -d "$BUILD_DIR/Build/Products" ]]; then
+      find "$BUILD_DIR/Build/Products" -name "embedded.mobileprovision" -delete 2>/dev/null || true
+    fi
 
     if [[ -n "${WATCH_DEVICE_ID:-}" ]]; then
       echo "▶ 为 Apple Watch (${WATCH_DEVICE_ID}) 注册并更新签名描述文件…"
