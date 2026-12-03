@@ -92,7 +92,7 @@ struct TravelTicketConfirmationSheet: View {
                 .padding(.vertical, 16)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("出行待办与预约时间确认")
+            .navigationTitle("确认出行预约")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

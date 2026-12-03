@@ -67,7 +67,7 @@ struct PainPointManagementView: View {
             .padding(.vertical)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("订阅与临期卡包")
+        .navigationTitle("订阅临期")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -544,7 +544,7 @@ struct AddSubscriptionSheet: View {
                     TextField("备注（如：7天试用别忘第6天退订）", text: $notes)
                 }
             }
-            .navigationTitle("添加自动续费监控")
+            .navigationTitle("添加订阅")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }

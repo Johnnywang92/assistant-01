@@ -22,14 +22,11 @@ final class ClipboardIngestionService: ObservableObject {
         case image
         /// 复制的文字（订单信息、账单短信、口令等）
         case text
-        /// 仅链接/颜色等暂不支持自动识别的内容 → 占位提示引导手动处理
-        case unsupported
 
         var title: String {
             switch self {
             case .image: return L10n.tr("检测到剪贴板中的新截图/图片")
             case .text: return L10n.tr("检测到剪贴板中复制的新文字")
-            case .unsupported: return L10n.tr("剪贴板有新内容，暂不支持自动识别")
             }
         }
 
@@ -37,7 +34,6 @@ final class ClipboardIngestionService: ObservableObject {
             switch self {
             case .image: return "photo.on.rectangle.angled"
             case .text: return "doc.on.clipboard"
-            case .unsupported: return "clipboard.questionmark"
             }
         }
     }
@@ -51,14 +47,14 @@ final class ClipboardIngestionService: ObservableObject {
     /// 顶部提示条展示的可投喂建议
     @Published var suggestion: Suggestion?
 
-    /// 自动投喂开关（默认开）：检测到新内容时直接进入投喂口并自动拆解
+    /// 自动投喂开关（默认关）：关闭时不自动呼出万能投喂口，避免打断正常使用；需要时可在设置中手动开启
     static let autoIngestKey = "clipboard_auto_ingest_enabled"
     private static let handledKey = "clipboard_last_handled_change_count"
     /// 用户拒绝过的剪贴板内容指纹（SHA-256，无明文）。同一条内容不再反复唤起投喂。
     private static let rejectedKeysKey = "clipboard_rejected_content_keys"
 
     var autoIngestEnabled: Bool {
-        UserDefaults.standard.object(forKey: Self.autoIngestKey) as? Bool ?? true
+        UserDefaults.standard.object(forKey: Self.autoIngestKey) as? Bool ?? false
     }
 
     /// 拒绝记忆：被用户拒绝过的内容不再唤起（见 `ClipboardRejectionMemory`）
@@ -123,14 +119,15 @@ final class ClipboardIngestionService: ObservableObject {
         } else if pasteboard.hasStrings {
             kind = .text
         } else {
-            // 仅链接、颜色等，暂无对应填写流程
-            kind = .unsupported
+            // 非图片/文字内容（空剪贴板、链接、颜色等）静默跳过，不弹无意义提示
+            markHandled(changeCount)
+            return
         }
 
         // 拒绝记忆：被用户拒绝过的内容（按内容指纹）不再提示。
         // 仅当拒绝名单非空时才读内容做比对——零拒绝历史的用户保持零读取设计不变。
         // 这一次读取是「记住这个内容不需要」的必要代价，命中即静默跳过。
-        if kind != .unsupported, !rejectionMemory.all.isEmpty, let payload = resolvePayload() {
+        if !rejectionMemory.all.isEmpty, let payload = resolvePayload() {
             if isContentRejected(payload) {
                 markHandled(changeCount)
                 return
@@ -192,7 +189,6 @@ final class ClipboardIngestionService: ObservableObject {
 struct ClipboardSuggestionBanner: View {
     let suggestion: ClipboardIngestionService.Suggestion
     var onIngest: () -> Void
-    var onOpenManual: () -> Void
     var onDismiss: () -> Void
 
     var body: some View {
@@ -211,24 +207,14 @@ struct ClipboardSuggestionBanner: View {
                 }
             }
 
-            if suggestion.kind != .unsupported {
-                Button(action: onIngest) {
-                    Label(L10n.tr("投喂到万能投喂口"), systemImage: "tray.and.arrow.down.fill")
-                        .font(.footnote.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.purple)
-            } else {
-                Button(action: onOpenManual) {
-                    Label(L10n.tr("打开投喂口手动处理"), systemImage: "tray.full")
-                        .font(.footnote.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.bordered)
+            Button(action: onIngest) {
+                Label(L10n.tr("投喂到万能投喂口"), systemImage: "tray.and.arrow.down.fill")
+                    .font(.footnote.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(.purple)
         }
         .padding(12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.banner, style: .continuous))

@@ -69,13 +69,21 @@ struct SettingsSystemPage: View {
             }
 
             Section("系统信息") {
-                HStack(spacing: 12) {
-                    SettingsIconBadge(icon: "signature", color: .blue)
-                    Text("证书签名有效期")
-                    Spacer()
-                    Text(ExpiryReminder.displayDescription)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                NavigationLink {
+                    AppRenewSettingsView()
+                } label: {
+                    HStack(spacing: 12) {
+                        SettingsIconBadge(
+                            icon: "signature",
+                            color: ExpiryReminder.daysLeft <= 1 ? .red : (ExpiryReminder.daysLeft <= 2 ? .orange : .blue)
+                        )
+                        Text("证书签名与无线续签")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(ExpiryReminder.displayDescription)
+                            .font(.subheadline)
+                            .foregroundStyle(ExpiryReminder.daysLeft <= 2 ? .orange : .secondary)
+                    }
                 }
 
                 NavigationLink {

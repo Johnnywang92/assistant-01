@@ -104,7 +104,7 @@ struct TabBarCustomizationView: View {
             }
         }
         .environment(\.editMode, .constant(.active)) // 始终激活拖拽排序手柄
-        .navigationTitle("首页 Tab 栏自定义")
+        .navigationTitle("底栏自定义")
         .navigationBarTitleDisplayMode(.inline)
         .alert("提示", isPresented: Binding(
             get: { noticeMessage != nil },

@@ -37,11 +37,23 @@ struct ExpenseCapabilityProvider: CapabilityProvider {
         }()
         let foreignAmount = currencyCode != nil ? Double(action.params["foreignAmount"] ?? "") : nil
         let exchangeRate = currencyCode != nil ? Double(action.params["exchangeRate"] ?? "") : nil
-        let isPending = action.params["isPending"] == "true"
+        let explicitPending = action.params["isPending"] == "true"
         let pendingDueDate = action.params["pendingDueDateISO"].flatMap { OmniboxPlanner.parseParamDate($0) }
         let (cleanTitle, tags) = TagExtractor.extractTags(from: title)
         let finalTitle = cleanTitle.isEmpty ? title : cleanTitle
-        let projectTag = action.params["projectTag"] ?? tags.first
+        let explicitTag = action.params["projectTag"] ?? tags.first
+        let tripDefaults = BusinessTripModeManager.shared.defaultsForNewExpense(
+            isIncome: isIncome,
+            explicitPending: explicitPending,
+            explicitTag: explicitTag
+        )
+        let leisureDefaults = LeisureTripModeManager.shared.defaultsForNewExpense(
+            isIncome: isIncome,
+            explicitTag: explicitTag
+        )
+        let isPending = tripDefaults.isPending
+        let projectTag = tripDefaults.projectTag ?? leisureDefaults.projectTag
+        let excludesFromBudget = !isPending && leisureDefaults.excludesFromBudget
 
         let record = ExpenseRecord(
             amount: amountValue,
@@ -55,7 +67,8 @@ struct ExpenseCapabilityProvider: CapabilityProvider {
             exchangeRateToCNY: exchangeRate,
             isPending: isPending,
             pendingDueDate: pendingDueDate,
-            projectTag: projectTag
+            projectTag: projectTag,
+            excludesFromBudget: excludesFromBudget
         )
         context.insert(record)
         try context.save()
@@ -70,11 +83,15 @@ struct ExpenseCapabilityProvider: CapabilityProvider {
             BudgetAlertService.shared.evaluateAndNotify(context: context)
         }
 
+        let insight = MicroInsightService.shared.evaluateExpenseInsight(for: record, context: context)
+
         return ActionExecutionOutcome(
             id: action.id,
             action: action,
             summary: OmniboxPlanner.summary(for: .expenseCreate, params: action.params),
-            undo: OmniboxUndoToken(kind: .expense, recordID: record.id)
+            undo: OmniboxUndoToken(kind: .expense, recordID: record.id),
+            microInsight: insight?.text,
+            microInsightTemplateID: insight?.templateID
         )
     }
 

@@ -48,6 +48,9 @@ struct OmniboxView: View {
     /// 构成实锤混淆对（判成 X、实际是 Y），供识别质量统计。
     @State private var lastDownFeedback: OmniboxJudgmentFeedback?
     @State private var outcomes: [ActionExecutionOutcome] = []
+    @State private var dismissedMicroInsightIDs: Set<UUID> = []
+    @State private var clickedMicroInsightIDs: Set<UUID> = []
+    @AppStorage("selected_companion_persona") private var selectedPersonaRaw: String = CompanionPersonaType.warmRoommate.rawValue
     @State private var errorMessage: String?
     @State private var lastCapture: OmniboxCapture?
     @State private var lastTransaction: OmniboxTransaction?
@@ -1565,18 +1568,70 @@ struct OmniboxView: View {
             }
 
             ForEach(outcomes) { outcome in
-                HStack(spacing: 10) {
-                    Image(systemName: outcome.succeeded ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                        .foregroundStyle(outcome.succeeded ? Color.green : Color.red)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(outcome.action.capability.displayName)
-                            .font(.subheadline.bold())
-                        Text(outcome.succeeded ? (outcome.summary ?? "") : (outcome.errorText ?? ""))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Image(systemName: outcome.succeeded ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                            .foregroundStyle(outcome.succeeded ? Color.green : Color.red)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(outcome.action.capability.displayName)
+                                .font(.subheadline.bold())
+                            Text(outcome.succeeded ? (outcome.summary ?? "") : (outcome.errorText ?? ""))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                        Spacer()
                     }
-                    Spacer()
+
+                    if outcome.succeeded,
+                       let insightText = outcome.microInsight,
+                       !insightText.isEmpty,
+                       !dismissedMicroInsightIDs.contains(outcome.id) {
+                        let persona = CompanionPersonaType(rawValue: selectedPersonaRaw) ?? .warmRoommate
+                        let isClicked = clickedMicroInsightIDs.contains(outcome.id)
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: persona.avatarIcon)
+                                .font(.caption)
+                                .foregroundStyle(persona.accentColor)
+                                .padding(.top, 2)
+                            Text(insightText)
+                                .font(.caption)
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Button {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    _ = dismissedMicroInsightIDs.insert(outcome.id)
+                                }
+                                RetentionMetricsService.shared.recordMicroInsightDismissed()
+                                Haptic.light()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(4)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L10n.tr("关闭提示"))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(
+                            persona.accentColor.opacity(isClicked ? 0.14 : 0.08),
+                            in: RoundedRectangle(cornerRadius: AppRadius.chip, style: .continuous)
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            if !isClicked {
+                                clickedMicroInsightIDs.insert(outcome.id)
+                                RetentionMetricsService.shared.recordMicroInsightClicked()
+                            }
+                            if autoDismissSeconds > 0 && !isCountdownPaused {
+                                pauseCountdown()
+                            }
+                            Haptic.light()
+                        }
+                    }
                 }
                 .padding(10)
                 .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous))

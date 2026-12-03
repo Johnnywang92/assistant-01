@@ -87,10 +87,10 @@ final class ModuleContractTests: XCTestCase {
 
     // MARK: - 标题分家（同 C4 displayName vs intentLegendName）
 
-    /// 5 个双 surface 模块的 Tab 标题与 Vault 卡片标题全部不同。
+    /// 4 个双 surface 模块的 Tab 标题与 Vault 卡片标题不同（.lifeEvents 已统一为「人生大事」）。
     /// 多一处少一处都要被这条测试抓到。
     func testTitleSplitIsPinnedForDualSurfaceModules() {
-        let splitIDs: Set<ModuleID> = [.lifeEvents, .departure, .passwords, .documents, .voiceMemos]
+        let splitIDs: Set<ModuleID> = [.departure, .passwords, .documents, .voiceMemos]
         var actualSplit = Set<ModuleID>()
 
         for descriptor in ModuleRegistry.builtIn {
@@ -106,7 +106,7 @@ final class ModuleContractTests: XCTestCase {
     /// 逐字钉住 5 处分家的具体标题，防止「改了但测试只查集合不查值」。
     func testDualSurfaceTitlesArePinnedByteForByte() {
         let golden: [(ModuleID, tab: String, vault: String)] = [
-            (.lifeEvents, tab: "人生大事", vault: "人生大事筹备中心"),
+            (.lifeEvents, tab: "人生大事", vault: "人生大事"),
             (.departure, tab: "出门防丢", vault: "出门清单"),
             (.passwords, tab: "密码箱", vault: "密码库"),
             (.documents, tab: "证件卡包", vault: "重要证件"),

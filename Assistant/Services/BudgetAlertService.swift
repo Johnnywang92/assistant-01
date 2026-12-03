@@ -51,6 +51,15 @@ public final class BudgetAlertService: ObservableObject {
     /// 否则固定支出入账时就会误报超支。
     @discardableResult
     public func evaluateAndNotify(records: [ExpenseRecord], now: Date = .now) -> BudgetAlertDecision {
+        // 出游模式开启「不卡预算」期间静默日常预算超支告警，不打扰旅途心情
+        if LeisureTripModeManager.shared.isBudgetRelaxed {
+            let decision = BudgetAlertDecision(
+                level: .none, shouldNotify: false, spentRatio: 0, remaining: 0, overspent: 0
+            )
+            lastDecision = decision
+            return decision
+        }
+
         let budget = BudgetSettings.monthlyBudget
         guard budget > 0 else {
             let decision = BudgetAlertDecision(

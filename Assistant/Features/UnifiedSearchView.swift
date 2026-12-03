@@ -90,7 +90,7 @@ struct UnifiedSearchView: View {
                 }
                 .listStyle(.insetGrouped)
             }
-            .navigationTitle("全景索引搜索")
+            .navigationTitle("全局搜索")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "搜索待办/记录/数据/证件/密码/设置…")
             .onChange(of: query) { _, newQuery in

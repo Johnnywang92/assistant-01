@@ -52,6 +52,10 @@ struct ActionExecutionOutcome: Identifiable {
     var summary: String?
     var undo: OmniboxUndoToken
     var errorText: String?
+    /// 即时微洞察文案（受功能开关、每日频控与 3 天去重约束，nil 时回落简洁回执）
+    var microInsight: String? = nil
+    /// 命中的微洞察模板 ID（供诊断与去重追踪）
+    var microInsightTemplateID: String? = nil
     var succeeded: Bool { errorText == nil }
 }
 

@@ -12,6 +12,7 @@ public enum WidgetBridgeConstants {
     public static let appGroupID = "group.com.yifanwang.assistant01"
     static let snapshotKey = "widget_shared_snapshot_v1"
     static let commandsKey = "widget_pending_commands_v1"
+    static let anniversaryPageIndexKey = "widget_anniversary_page_index_v1"
 }
 
 public enum WidgetSnapshotStore {
@@ -178,6 +179,26 @@ public enum WidgetSnapshotStore {
             snapshot.habitSummary = summary
         }
         save(snapshot)
+    }
+
+    // MARK: - 纪念日小组件翻页索引（跨进程共享，支持桌面点击原地翻页与轮播基准）
+
+    /// 读取当前纪念日小组件页码索引（自动取模保护越界）。
+    public static func anniversaryPageIndex(count: Int) -> Int {
+        guard count > 0, let defaults else { return 0 }
+        let raw = defaults.integer(forKey: WidgetBridgeConstants.anniversaryPageIndexKey)
+        return ((raw % count) + count) % count
+    }
+
+    /// 翻页步进（+1 下一页 / -1 上一页），写入 App Group 供时间线即时读取。
+    @discardableResult
+    public static func advanceAnniversaryPage(by delta: Int = 1) -> Int {
+        let count = load().anniversaries.count
+        guard count > 0, let defaults else { return 0 }
+        let current = anniversaryPageIndex(count: count)
+        let next = ((current + delta) % count + count) % count
+        defaults.set(next, forKey: WidgetBridgeConstants.anniversaryPageIndexKey)
+        return next
     }
 }
 

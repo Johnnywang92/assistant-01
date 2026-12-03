@@ -251,7 +251,7 @@ struct WebDAVSyncView: View {
                 }
             }
         }
-        .navigationTitle("NAS 与私有云同步")
+        .navigationTitle("NAS 同步")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             let current = syncService.config

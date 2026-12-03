@@ -196,7 +196,7 @@ struct WatchIntegrationGuideView: View {
         .themedScrollContentBackground()
         .themedAppBackground()
         .themedRow()
-        .navigationTitle("Apple Watch 腕上协同")
+        .navigationTitle("Watch 协同")
         .navigationBarTitleDisplayMode(.inline)
     }
 

@@ -28,7 +28,8 @@ public enum ModuleRegistry {
         ModuleDescriptor(
             id: .vault,
             tabBar: .init(title: "生活档案", systemImage: "folder.badge.person.crop", subtitle: "纪念日、运动、药物保健品等生活全档案"),
-            vaultCard: nil
+            vaultCard: nil,
+            promptBlockIDs: [.userProfile]
         ),
         ModuleDescriptor(
             id: .settings,
@@ -40,7 +41,7 @@ public enum ModuleRegistry {
         ModuleDescriptor(
             id: .lifeEvents,
             tabBar: .init(title: "人生大事", systemImage: "sparkles", subtitle: "订婚、婚礼、乔迁、升学宴等长期项目"),
-            vaultCard: .init(title: "人生大事筹备中心", icon: "sparkles", category: "人生大事")
+            vaultCard: .init(title: "人生大事", icon: "sparkles", category: "人生大事")
         ),
         ModuleDescriptor(
             id: .departure,
@@ -75,13 +76,13 @@ public enum ModuleRegistry {
         ModuleDescriptor(
             id: .painPoints,
             tabBar: nil,
-            vaultCard: .init(title: "续费与物品临期", icon: "shield.lefthalf.filled", category: "生活提醒"),
+            vaultCard: .init(title: "订阅临期", icon: "shield.lefthalf.filled", category: "生活提醒"),
             promptBlockIDs: [.vault]
         ),
         ModuleDescriptor(
             id: .skillPaths,
             tabBar: nil,
-            vaultCard: .init(title: "技能学习路径", icon: "book.fill", category: "学习成长")
+            vaultCard: .init(title: "学习路径", icon: "book.fill", category: "学习成长")
         ),
         ModuleDescriptor(
             id: .storage,
@@ -98,7 +99,7 @@ public enum ModuleRegistry {
         ModuleDescriptor(
             id: .foodCalorie,
             tabBar: nil,
-            vaultCard: .init(title: "饮食热量估算", icon: "fork.knife.circle.fill", category: "健康与习惯")
+            vaultCard: .init(title: "饮食热量", icon: "fork.knife.circle.fill", category: "健康与习惯")
         ),
         ModuleDescriptor(
             id: .healthData,

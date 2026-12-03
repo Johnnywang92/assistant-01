@@ -118,6 +118,7 @@ struct AssistantApp: App {
             if phase == .active {
                 lockManager.appWillEnterForeground()
                 ScreenTimeTracker.shared.appWillEnterForeground()
+                RetentionMetricsService.shared.recordActiveDay()
                 // 回前台第一时间对账小组件/手表指令，确保 UI 立即反映用户在组件上的打勾/记账操作
                 WidgetSnapshotSyncController.shared.processPendingCommands(context: Persistence.shared.mainContext)
                 ForegroundAuditCoordinator.shared.scheduleAudit(delayNanoseconds: 600_000_000)

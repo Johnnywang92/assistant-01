@@ -39,7 +39,7 @@ struct IDDocumentVaultView: View {
             }
         }
         .themedAppBackground()
-        .navigationTitle("重要证件保险箱")
+        .navigationTitle("证件卡包")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if auth.isUnlocked {
@@ -727,14 +727,20 @@ struct AddIDDocumentSheet: View {
                                 Button {
                                     showingCameraForFront = true
                                 } label: {
-                                    Label("拍照", systemImage: "camera.fill")
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "camera.fill")
+                                        Text("拍照")
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
                                 }
                                 PhotosPicker(selection: $frontItem, matching: .images) {
-                                    Label("从相册", systemImage: "photo.badge.plus")
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "photo.badge.plus")
+                                        Text("从相册")
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
                                 }
                             }
                         }
@@ -767,14 +773,20 @@ struct AddIDDocumentSheet: View {
                                 Button {
                                     showingCameraForBack = true
                                 } label: {
-                                    Label("拍照", systemImage: "camera.fill")
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "camera.fill")
+                                        Text("拍照")
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
                                 }
                                 PhotosPicker(selection: $backItem, matching: .images) {
-                                    Label("从相册", systemImage: "photo.badge.plus")
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "photo.badge.plus")
+                                        Text("从相册")
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
                                 }
                             }
                         }

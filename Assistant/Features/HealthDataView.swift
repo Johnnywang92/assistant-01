@@ -584,8 +584,11 @@ struct HealthDataView: View {
                         await health.refreshToday()
                     }
                 } label: {
-                    Label("连接 Apple 健康", systemImage: "link")
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 6) {
+                        Image(systemName: "link")
+                        Text("连接 Apple 健康")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
 

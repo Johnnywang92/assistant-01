@@ -64,12 +64,17 @@ if [[ "$INSTALL_ONLY" -eq 0 ]]; then
     fi
   fi
 
+  IOS_DEST="generic/platform=iOS"
+  if [[ -n "${DEVICE_ID:-}" ]]; then
+    IOS_DEST="id=$DEVICE_ID"
+  fi
+
   echo "▶ 编译与签名中（首次约 1~2 分钟）…"
   xcodebuild \
     -project Assistant.xcodeproj \
     -scheme Assistant \
     -configuration Release \
-    -destination "generic/platform=iOS" \
+    -destination "$IOS_DEST" \
     -derivedDataPath "$BUILD_DIR" \
     -allowProvisioningUpdates \
     -quiet \

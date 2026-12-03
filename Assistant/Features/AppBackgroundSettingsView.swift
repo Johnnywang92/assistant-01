@@ -179,7 +179,7 @@ struct AppBackgroundSettingsView: View {
         .scrollContentBackground(manager.isCustomBackgroundActive ? .hidden : .automatic)
         .themedAppBackground()
         .themedRow()
-        .navigationTitle("主题与背景设置")
+        .navigationTitle("主题与背景")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

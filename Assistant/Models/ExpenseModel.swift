@@ -85,6 +85,13 @@ public final class ExpenseRecord {
     /// 需要给存量行补默认值，可选属性是**纯加法**，轻量迁移最稳。
     public var splitCountStored: Int?
     public var splitParticipantsStored: String?
+    /// 是否已完成报销核销（SchemaV15 纯加法可选列）。
+    /// 与 `isPending` 共同决定是否计入个人支出：待报销（`isPending`）和已报销（`isReimbursed`）
+    /// 均属于公司/他人报销项，不计入个人「今日支出 / 本月支出 / 安心花 / 预算告警」。
+    public var isReimbursedStored: Bool?
+    /// 是否不计入日常预算/安心花/超支告警（SchemaV16 纯加法可选列，如「出游模式 · 不卡预算」）。
+    /// 与报销不同：它仍属于个人真实消费，但不会挤占日常月预算池或触发超支提醒。
+    public var excludesFromBudgetStored: Bool?
 
     /// AA 分摊人数（对外接口保持原样，读写落到 `splitCountStored`）。
     /// 计算属性不参与 SwiftData 持久化，不需要（也不能）标 @Transient。
@@ -99,6 +106,33 @@ public final class ExpenseRecord {
         set { splitParticipantsStored = newValue }
     }
 
+    /// 是否已完成报销核销。
+    public var isReimbursed: Bool {
+        get { isReimbursedStored ?? false }
+        set { isReimbursedStored = newValue ? true : nil }
+    }
+
+    /// 是否排除在个人日常消费/预算统计之外（待结算/待报销 或 已报销核销）。
+    public var isExcludedFromPersonalSpend: Bool {
+        isPending || isReimbursed
+    }
+
+    /// 是否不卡日常预算（如出游模式开启「不卡预算」时的旅行支出）。
+    public var excludesFromBudget: Bool {
+        get { excludesFromBudgetStored ?? false }
+        set { excludesFromBudgetStored = newValue ? true : nil }
+    }
+
+    /// 是否排除在「日常月预算 / 今日安心花 / 超支告警」之外（公费报销项 或 出游不卡预算项）。
+    public var isExcludedFromDailyBudget: Bool {
+        isExcludedFromPersonalSpend || excludesFromBudget
+    }
+
+    /// 是否属于报销类支出记录（待报销或已报销的非收入记录）。
+    public var isReimbursementExpense: Bool {
+        !isIncome && (isPending || isReimbursed)
+    }
+
     public init(
         amount: Double,
         isIncome: Bool = false,
@@ -111,7 +145,9 @@ public final class ExpenseRecord {
         exchangeRateToCNY: Double? = nil,
         isPending: Bool = false,
         pendingDueDate: Date? = nil,
-        projectTag: String? = nil
+        projectTag: String? = nil,
+        isReimbursed: Bool = false,
+        excludesFromBudget: Bool = false
     ) {
         self.id = UUID()
         self.amount = abs(amount)
@@ -131,6 +167,8 @@ public final class ExpenseRecord {
         self.receiptImageData = nil
         self.splitCount = 1
         self.splitParticipants = ""
+        self.isReimbursedStored = isReimbursed ? true : nil
+        self.excludesFromBudgetStored = excludesFromBudget ? true : nil
     }
 
     public var category: ExpenseCategory {
@@ -165,13 +203,42 @@ public final class ExpenseRecord {
         return "\(currency.flag) \(formatted)"
     }
 
-    /// 「今日支出」的唯一口径：归属日为今天、非收入、非待结算。
+    /// 「今日支出」的唯一口径：归属日为今天、非收入、非待结算且非已报销公费支出。
     ///
-    /// 待到账/待结算（报销待到账、借出待还等）尚未真正花出，不计入今日支出。
+    /// 待到账/待结算（报销待到账、借出待还等）以及已报销核销的公费支出不计入个人今日支出。
     /// App 头部汇总、小组件快照与语音播报共用此判定，避免各处各算一套，
-    /// 让同一笔待结算账在「今日支出」上出现两个数字。
+    /// 让同一笔报销账在「今日支出」上出现两个数字。
     public func countsAsTodayExpense(now: Date, calendar: Calendar) -> Bool {
-        !isIncome && !isPending && calendar.isDate(date, inSameDayAs: now)
+        !isIncome && !isExcludedFromPersonalSpend && calendar.isDate(date, inSameDayAs: now)
+    }
+
+    /// 转换为纯值类型报销条目快照（供汇总统计与 CSV / Markdown / PDF 导出使用）。
+    public func toReimbursementItem() -> ReimbursementItem {
+        ReimbursementItem(
+            id: id,
+            date: date,
+            title: title,
+            categoryName: category.rawValue,
+            amountCNY: amount,
+            currencyCode: currencyCode,
+            foreignAmount: foreignAmount,
+            exchangeRateToCNY: exchangeRateToCNY,
+            projectTag: projectTag,
+            status: isReimbursed ? .reimbursed : .pending,
+            hasReceipt: receiptImageData != nil
+        )
+    }
+
+    /// 转换为纯值类型出游消费快照（供出游模式统计汇总使用）。
+    public func toLeisureTripSnapshot() -> LeisureTripExpenseSnapshot {
+        LeisureTripExpenseSnapshot(
+            id: id,
+            date: date,
+            title: title,
+            categoryName: category.rawValue,
+            amountCNY: amount,
+            excludesFromBudget: excludesFromBudget
+        )
     }
 }
 

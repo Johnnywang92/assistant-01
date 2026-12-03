@@ -401,7 +401,7 @@ struct LifeEventCreateView: View {
                     }
                 }
             }
-            .navigationTitle("选择人生大事类型")
+            .navigationTitle("选择大事类型")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

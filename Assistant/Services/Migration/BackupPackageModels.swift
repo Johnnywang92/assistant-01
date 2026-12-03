@@ -229,6 +229,10 @@ public struct ExpenseDTO: Codable {
     /// AA 分摊人数/参与人。同上，旧备份缺失时为 nil，还原时回落默认值。
     public var splitCount: Int?
     public var splitParticipants: String?
+    /// 是否已完成报销核销（SchemaV15 可选字段，旧备份缺失时按 false 还原）。
+    public var isReimbursed: Bool?
+    /// 是否不卡日常预算（SchemaV16 可选字段，旧备份缺失时按 false 还原）。
+    public var excludesFromBudget: Bool?
 }
 
 public struct IDDocumentDTO: Codable {

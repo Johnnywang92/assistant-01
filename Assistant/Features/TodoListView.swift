@@ -1824,6 +1824,10 @@ struct TodoListView: View {
                     // 4. 今日节奏卡：时间带宽度按窗口比例算
                     HomeRhythmCard(snapshot: homeSnapshot, windowText: homeWindowText, fontScale: scale)
                         .padding(.horizontal, AppSpacing.xl)
+
+                    // 4.5 晚间 15 秒收口卡（仅晚间且今日 0 记录、开关开启时呈现）
+                    EveningWrapUpCardView()
+                        .padding(.horizontal, AppSpacing.xl)
                 }
 
                 // 5. 横向分类 Tab 栏（轻文字化后保留）

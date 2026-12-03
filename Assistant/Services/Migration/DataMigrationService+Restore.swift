@@ -425,6 +425,8 @@ extension DataMigrationService {
             item.receiptImageData = ex.receiptImageData
             if let count = ex.splitCount { item.splitCountStored = max(count, 1) }
             if let participants = ex.splitParticipants { item.splitParticipantsStored = participants }
+            if ex.isReimbursed == true { item.isReimbursed = true }
+            if ex.excludesFromBudget == true { item.excludesFromBudget = true }
             context.insert(item)
             restoredExpenses += 1
         }

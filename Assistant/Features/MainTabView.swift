@@ -53,10 +53,6 @@ struct MainTabView: View {
                     ClipboardSuggestionBanner(
                         suggestion: suggestion,
                         onIngest: { ingestClipboard(suggestion) },
-                        onOpenManual: {
-                            clipboard.markHandled(suggestion.changeCount)
-                            router.activeSheet = .omnibox
-                        },
                         onDismiss: { clipboard.markRejectedAndHandled(suggestion.changeCount) }
                     )
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -179,8 +175,7 @@ struct MainTabView: View {
         clipboard.checkOnBecomeActive()
         // 自动投喂开启时：跳过提示条直接进入投喂口（读取内容时系统会弹一次粘贴授权）
         guard clipboard.autoIngestEnabled,
-              let suggestion = clipboard.suggestion,
-              suggestion.kind != .unsupported else { return }
+              let suggestion = clipboard.suggestion else { return }
         ingestClipboard(suggestion)
     }
 

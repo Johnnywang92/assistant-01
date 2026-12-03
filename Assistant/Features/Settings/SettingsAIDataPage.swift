@@ -4,7 +4,7 @@ import SwiftUI
 /// 设置子页：AI 与数据（端侧模型、万能投喂口、应用锁、对话留存、备份同步）。
 /// 自根 SettingsView 拆分而来，所有键名与行为保持不变。
 struct SettingsAIDataPage: View {
-    @AppStorage(ClipboardIngestionService.autoIngestKey) private var autoIngest: Bool = true
+    @AppStorage(ClipboardIngestionService.autoIngestKey) private var autoIngest: Bool = false
     @AppStorage("omnibox_clipboard_auto_dismiss_seconds") private var clipboardAutoDismissSeconds: Int = 3
     @AppStorage("omnibox_auto_dismiss_seconds") private var autoDismissSeconds: Int = 3
     @Environment(\.modelContext) private var context
@@ -38,6 +38,24 @@ struct SettingsAIDataPage: View {
                     HStack(spacing: 12) {
                         SettingsIconBadge(icon: "slider.horizontal.3", color: .indigo)
                         Text("判别阈值校准")
+                            .foregroundStyle(.primary)
+                    }
+                }
+                NavigationLink {
+                    MemoryFactCenterView()
+                } label: {
+                    HStack(spacing: 12) {
+                        SettingsIconBadge(icon: "sparkles.rectangle.stack", color: .pink)
+                        Text("小助记得你什么")
+                            .foregroundStyle(.primary)
+                    }
+                }
+                NavigationLink {
+                    RetentionLabSettingsView()
+                } label: {
+                    HStack(spacing: 12) {
+                        SettingsIconBadge(icon: "chart.bar.doc.horizontal", color: .orange)
+                        Text("记忆与留存实验开关")
                             .foregroundStyle(.primary)
                     }
                 }

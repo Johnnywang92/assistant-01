@@ -486,3 +486,27 @@ public struct ParcelGlanceConfigurationIntent: WidgetConfigurationIntent {
         self.mode = mode
     }
 }
+
+// MARK: - 纪念日小组件原地翻页（不打开 App，切换展示下一个纪念日）
+
+public struct FlipAnniversaryWidgetIntent: AppIntent {
+    public static let title: LocalizedStringResource = "翻页查看下一个纪念日"
+    public static let openAppWhenRun: Bool = false
+    public static let description = IntentDescription("在桌面纪念日小组件上原地翻页切换到下一个纪念日")
+
+    @Parameter(title: "翻页步进", default: 1)
+    public var step: Int
+
+    public init() {}
+
+    public init(step: Int) {
+        self.step = step
+    }
+
+    @MainActor
+    public func perform() async throws -> some IntentResult {
+        WidgetSnapshotStore.advanceAnniversaryPage(by: step == 0 ? 1 : step)
+        WidgetCenter.shared.reloadTimelines(ofKind: "AnniversaryCountdownWidget")
+        return .result()
+    }
+}

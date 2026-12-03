@@ -22,6 +22,7 @@ enum PromptBlockProviders {
             ParcelPromptBlock(),
             TodoPromptBlock(),
             FinancePromptBlock(),
+            UserProfilePromptBlock(),
             AnniversaryPromptBlock(),
             StoragePromptBlock(),
             HabitPromptBlock(),
@@ -50,7 +51,8 @@ enum PromptBlockProviders {
                 assertionFailure("缺少提示词块提供者：\(id.rawValue)")
                 return nil
             }
-            return provider.makeBlock(context: context, query: query)
+            let block = provider.makeBlock(context: context, query: query)
+            return block.text.isEmpty ? nil : block
         }
     }
 }

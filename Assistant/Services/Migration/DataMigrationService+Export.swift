@@ -182,7 +182,9 @@ extension DataMigrationService {
                 // （用户拍过的单据、填过的 AA 分摊在备份里从来没有过）。
                 receiptImageData: $0.receiptImageData,
                 splitCount: $0.splitCount,
-                splitParticipants: $0.splitParticipants
+                splitParticipants: $0.splitParticipants,
+                isReimbursed: $0.isReimbursed,
+                excludesFromBudget: $0.excludesFromBudget
             )
         }
 

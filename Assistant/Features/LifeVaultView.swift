@@ -6,7 +6,7 @@ import SwiftUI
 
 /// 生活档案卡片类型定义（包含全部 16 个核心功能模块）
 public enum LifeVaultCardType: String, CaseIterable, Identifiable, Codable, Hashable {
-    case lifeEvents = "lifeEvents"         // 人生大事筹备中心
+    case lifeEvents = "lifeEvents"         // 人生大事
     case documents = "documents"           // 重要证件
     case passwords = "passwords"           // 密码库
     case voiceMemos = "voiceMemos"         // 语音备忘录

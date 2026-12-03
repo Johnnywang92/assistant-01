@@ -36,6 +36,8 @@ public enum PromptBlockID: String, CaseIterable, Sendable {
     case storage
     /// 纪念日与倒数日
     case anniversary
+    /// 用户综合画像与已确认长期记忆（带独立 token 上限）
+    case userProfile
     /// 财务账本概览
     case finance
     /// 多轮对话历史
@@ -62,10 +64,11 @@ public enum PromptBlockID: String, CaseIterable, Sendable {
         case .vault: return 4
         case .storage: return 5
         case .anniversary: return 6
-        case .finance: return 7
-        case .history: return 8
-        case .todo: return 9
-        case .parcel: return 10
+        case .userProfile: return 7
+        case .finance: return 8
+        case .history: return 9
+        case .todo: return 10
+        case .parcel: return 11
         }
     }
 
@@ -76,7 +79,7 @@ public enum PromptBlockID: String, CaseIterable, Sendable {
     /// 输出顺序影响小模型注意力，丢弃顺序只影响预算裁剪。
     /// App 侧按此清单装配，新增生活档案模块需同时登记 Provider 与这里。
     public static let lifeProfileOrder: [PromptBlockID] = [
-        .parcel, .todo, .finance, .anniversary, .storage,
+        .parcel, .todo, .finance, .userProfile, .anniversary, .storage,
         .habit, .vault, .family, .memo, .place
     ]
 }

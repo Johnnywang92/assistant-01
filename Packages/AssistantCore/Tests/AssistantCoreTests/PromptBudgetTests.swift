@@ -208,7 +208,7 @@ final class PromptBudgetTests: XCTestCase {
     func testLifeProfileOrderIsStable() {
         // 顺序影响小模型注意力：快递/待办在前，备忘/地点在后。改动必须显式改这里。
         XCTAssertEqual(PromptBlockID.lifeProfileOrder, [
-            .parcel, .todo, .finance, .anniversary, .storage,
+            .parcel, .todo, .finance, .userProfile, .anniversary, .storage,
             .habit, .vault, .family, .memo, .place
         ])
     }

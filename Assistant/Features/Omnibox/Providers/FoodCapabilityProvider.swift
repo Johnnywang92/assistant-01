@@ -69,11 +69,15 @@ struct FoodCapabilityProvider: CapabilityProvider {
         context.insert(record)
         try context.save()
 
+        let insight = MicroInsightService.shared.evaluateFoodInsight(for: record, context: context)
+
         return ActionExecutionOutcome(
             id: action.id,
             action: action,
             summary: OmniboxPlanner.summary(for: .foodRecord, params: action.params),
-            undo: OmniboxUndoToken(kind: .foodRecord, recordID: record.id)
+            undo: OmniboxUndoToken(kind: .foodRecord, recordID: record.id),
+            microInsight: insight?.text,
+            microInsightTemplateID: insight?.templateID
         )
     }
 

@@ -30,7 +30,7 @@ fileprivate struct ExpenseSummary {
         let startOfYesterday = calendar.date(byAdding: .day, value: -1, to: startOfToday)
 
         for record in records {
-            if record.isPending { continue }
+            if record.isExcludedFromPersonalSpend { continue }
             let isTodayExpense = record.countsAsTodayExpense(now: now, calendar: calendar)
             let isYesterday = if let startOfYesterday {
                 calendar.isDate(record.date, inSameDayAs: startOfYesterday)
@@ -50,12 +50,13 @@ fileprivate struct ExpenseSummary {
                 }
             } else {
                 let isFixed = SafeToSpendCalculator.isFixedExpenseRecord(record.rawText)
+                let countsInDailyBudget = !record.isExcludedFromDailyBudget
                 if isTodayExpense {
                     todayExp += record.amount
-                    if !isFixed {
+                    if !isFixed && countsInDailyBudget {
                         todayFlex += record.amount
                     }
-                } else if isYesterday, !isFixed {
+                } else if isYesterday, !isFixed, countsInDailyBudget {
                     yesterdayFlex += record.amount
                 }
                 if isThisPeriod {
@@ -63,7 +64,7 @@ fileprivate struct ExpenseSummary {
                     categoryMap[record.category, default: 0] += record.amount
                     if isFixed {
                         fixedMonth += record.amount
-                    } else {
+                    } else if countsInDailyBudget {
                         flexibleMonth += record.amount
                     }
                 }
@@ -99,6 +100,8 @@ enum ExpenseTimePeriodFilter: String, CaseIterable, Identifiable {
 /// 智能记账本主界面
 struct ExpenseTrackerView: View {
     @ObservedObject private var router = NavigationRouter.shared
+    @ObservedObject private var tripManager = BusinessTripModeManager.shared
+    @ObservedObject private var leisureManager = LeisureTripModeManager.shared
     @Environment(\.modelContext) private var context
     @Query(sort: \ExpenseRecord.date, order: .reverse) private var records: [ExpenseRecord]
     @Environment(\.colorScheme) private var colorScheme
@@ -108,6 +111,9 @@ struct ExpenseTrackerView: View {
     @State private var quickInputText: String = ""
     @AppStorage(ExpenseCurrency.preferredCurrencyKey) private var preferredCurrencyRaw: String = ExpenseCurrency.cny.rawValue
     @State private var showingManualAddSheet = false
+    @State private var showingBusinessTripSheet = false
+    @State private var showingLeisureTripSheet = false
+    @State private var skipTripTagForCurrentQuickInput = false
     @State private var recordToEdit: ExpenseRecord? = nil
     @State private var feedbackBanner: String?
     @State private var isListeningQuickVoice = false
@@ -159,6 +165,10 @@ struct ExpenseTrackerView: View {
             hasher.combine(record.amount)
             hasher.combine(record.isIncome)
             hasher.combine(record.isPending)
+            hasher.combine(record.isReimbursed)
+            hasher.combine(record.excludesFromBudget)
+            hasher.combine(record.projectTag)
+            hasher.combine(record.receiptImageData != nil)
             hasher.combine(record.categoryRaw)
             hasher.combine(record.currencyCode)
             hasher.combine(record.foreignAmount)
@@ -196,7 +206,7 @@ struct ExpenseTrackerView: View {
     }
 
     private var expenseEntries: [TrendAnalytics.ExpenseEntry] {
-        records.lazy.filter { !$0.isPending }.map {
+        records.lazy.filter { !$0.isExcludedFromPersonalSpend }.map {
             TrendAnalytics.ExpenseEntry(
                 date: $0.date,
                 amount: $0.amount,
@@ -226,7 +236,7 @@ struct ExpenseTrackerView: View {
     /// 用它触发预算提醒复算——只盯 `records.count` 的话，改金额不会重新判定超支。
     private var monthlySpendFingerprint: Double {
         records
-            .filter { !$0.isIncome && !$0.isPending && calendar.isDate($0.date, equalTo: .now, toGranularity: .month) }
+            .filter { !$0.isIncome && !$0.isExcludedFromDailyBudget && calendar.isDate($0.date, equalTo: .now, toGranularity: .month) }
             .reduce(0) { $0 + $1.amount }
     }
 
@@ -337,6 +347,13 @@ struct ExpenseTrackerView: View {
         let currentSummary = summary
         NavigationStack {
             List {
+                // -1. 出差 / 出游模式进行中横幅
+                if let activeTrip = tripManager.activeTrip, activeTrip.isActive {
+                    businessTripActiveBannerSection(for: activeTrip)
+                } else if let activeLeisure = leisureManager.activeTrip, activeLeisure.isActive {
+                    leisureTripActiveBannerSection(for: activeLeisure)
+                }
+
                 // 0. 一句话极速记账输入栏
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
@@ -415,6 +432,70 @@ struct ExpenseTrackerView: View {
                             .disabled(quickInputText.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
 
+                        if let activeTripName = tripManager.activeTripName {
+                            HStack(spacing: 8) {
+                                Button {
+                                    Haptic.selection()
+                                    skipTripTagForCurrentQuickInput.toggle()
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: skipTripTagForCurrentQuickInput ? "person.fill" : "briefcase.fill")
+                                            .font(.caption2)
+                                        Text(skipTripTagForCurrentQuickInput ? "本次个人自费（点此恢复报销）" : "自动计入「\(activeTripName)」待报销")
+                                            .font(.caption2.bold())
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        Capsule().fill(
+                                            skipTripTagForCurrentQuickInput
+                                                ? Color(.tertiarySystemFill)
+                                                : Color.indigo.opacity(0.14)
+                                        )
+                                    )
+                                    .foregroundStyle(skipTripTagForCurrentQuickInput ? Color.secondary : Color.indigo)
+                                }
+                                .buttonStyle(.plain)
+
+                                Spacer()
+                            }
+                        } else if let activeLeisure = leisureManager.activeTrip, activeLeisure.isActive {
+                            HStack(spacing: 8) {
+                                Button {
+                                    Haptic.selection()
+                                    skipTripTagForCurrentQuickInput.toggle()
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: skipTripTagForCurrentQuickInput ? "shield" : "sun.max.fill")
+                                            .font(.caption2)
+                                        let labelText: String = {
+                                            if skipTripTagForCurrentQuickInput {
+                                                return "本次计入日常预算（点此恢复出游）"
+                                            }
+                                            return activeLeisure.relaxDailyBudget
+                                                ? "计入「\(activeLeisure.name)」· 不卡预算"
+                                                : "计入「\(activeLeisure.name)」"
+                                        }()
+                                        Text(labelText)
+                                            .font(.caption2.bold())
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        Capsule().fill(
+                                            skipTripTagForCurrentQuickInput
+                                                ? Color(.tertiarySystemFill)
+                                                : Color.teal.opacity(0.15)
+                                        )
+                                    )
+                                    .foregroundStyle(skipTripTagForCurrentQuickInput ? Color.secondary : Color.teal)
+                                }
+                                .buttonStyle(.plain)
+
+                                Spacer()
+                            }
+                        }
+
                         if isListeningQuickVoice {
                             Text("正在聆听... 说完点击话筒即可自动识别记账")
                                 .font(.caption2)
@@ -434,12 +515,13 @@ struct ExpenseTrackerView: View {
                     Text("智能极速记账")
                 }
 
-                // 1. 今日安心花动态额度（未设月预算时显示设置入口）
+                // 1. 今日安心花动态额度（未设月预算时显示设置入口；出游不卡预算时显示轻松态）
                 SafeToSpendCard(
                     flexibleSpentThisMonth: currentSummary.flexibleSpentThisMonth,
                     fixedSpentThisMonth: currentSummary.fixedSpentThisMonth,
                     yesterdayFlexibleSpend: currentSummary.yesterdayFlexibleSpend,
-                    todayFlexibleSpend: currentSummary.todayFlexibleSpend
+                    todayFlexibleSpend: currentSummary.todayFlexibleSpend,
+                    onOpenLeisureTrip: { showingLeisureTripSheet = true }
                 )
                     .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
 
@@ -545,6 +627,11 @@ struct ExpenseTrackerView: View {
                 )
                     .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                     .listRowBackground(Color.clear)
+
+                // 2.6 历史行程账本入口（仅在有已结束的出游或出差时出现，不占用左上角导航栏）
+                if !tripManager.recentTrips.isEmpty || !leisureManager.recentTrips.isEmpty {
+                    archivedTripsEntrySection
+                }
 
                 // 3. 消费流水列表
                 if records.isEmpty {
@@ -675,6 +762,53 @@ struct ExpenseTrackerView: View {
             .navigationTitle("智能记账")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if tripManager.isActive {
+                        Button {
+                            Haptic.light()
+                            showingBusinessTripSheet = true
+                        } label: {
+                            Label("出差中", systemImage: "briefcase.fill")
+                                .labelStyle(.titleAndIcon)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.indigo)
+                        }
+                        .accessibilityLabel("出差模式进行中，查看报销中心")
+                    } else if leisureManager.isActive {
+                        Button {
+                            Haptic.light()
+                            showingLeisureTripSheet = true
+                        } label: {
+                            Label("出游中", systemImage: "sun.max.fill")
+                                .labelStyle(.titleAndIcon)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.teal)
+                        }
+                        .accessibilityLabel("出游模式进行中，查看出游账本")
+                    } else {
+                        Menu {
+                            Button {
+                                Haptic.light()
+                                showingLeisureTripSheet = true
+                            } label: {
+                                Label("出游模式（不卡预算）", systemImage: "sun.max.fill")
+                            }
+
+                            Button {
+                                Haptic.light()
+                                showingBusinessTripSheet = true
+                            } label: {
+                                Label("出差模式（方便报销）", systemImage: "briefcase.fill")
+                            }
+                        } label: {
+                            Label("出游", systemImage: "suitcase.rolling")
+                                .labelStyle(.titleAndIcon)
+                                .font(.subheadline.weight(.medium))
+                        }
+                        .accessibilityLabel("出游与出差模式：出游不卡预算或出差报销")
+                    }
+                }
+
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingManualAddSheet = true
@@ -683,6 +817,12 @@ struct ExpenseTrackerView: View {
                     }
                     .accessibilityLabel("记一笔")
                 }
+            }
+            .sheet(isPresented: $showingBusinessTripSheet) {
+                BusinessTripReimbursementView()
+            }
+            .sheet(isPresented: $showingLeisureTripSheet) {
+                LeisureTripModeView()
             }
             .sheet(isPresented: $showingManualAddSheet) {
                 AddOrEditExpenseSheet(recordToEdit: nil) { isIncome, amount in
@@ -741,6 +881,169 @@ struct ExpenseTrackerView: View {
         }
     }
 
+    // MARK: - 历史行程账本入口
+    private var archivedTripsEntrySection: some View {
+        let allArchived: [ArchivedTripItem] = (
+            leisureManager.recentTrips.map { ArchivedTripItem.leisure($0) } +
+            tripManager.recentTrips.map { ArchivedTripItem.business($0) }
+        ).sorted { $0.sortDate > $1.sortDate }
+        let latest = allArchived.first
+
+        return Section {
+            NavigationLink {
+                TripArchiveListView()
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
+                            .fill((latest?.accentColor ?? .teal).opacity(0.14))
+                            .frame(width: 38, height: 38)
+                        Image(systemName: "suitcase.rolling.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(latest?.accentColor ?? .teal)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("历史行程账本")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.primary)
+                            Text("\(allArchived.count) 次")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Color(.tertiarySystemFill)))
+                                .foregroundStyle(.secondary)
+                        }
+                        if let latest {
+                            Text("最近：\(latest.name)（\(latest.typeLabel)）· \(latest.dateRangeText)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+
+                    Spacer(minLength: 4)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    // MARK: - 出差模式进行中横幅
+    private func businessTripActiveBannerSection(for trip: BusinessTripSession) -> some View {
+        let tripRecords = records.filter {
+            !$0.isIncome && $0.projectTag?.trimmingCharacters(in: .whitespacesAndNewlines) == trip.name
+        }
+        let tripTotal = tripRecords.reduce(0.0) { $0 + $1.amount }
+        let missingCount = tripRecords.filter { $0.receiptImageData == nil }.count
+
+        return Section {
+            Button {
+                Haptic.light()
+                showingBusinessTripSheet = true
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
+                            .fill(Color.indigo.opacity(0.16))
+                            .frame(width: 40, height: 40)
+                        Image(systemName: "briefcase.fill")
+                            .font(.headline)
+                            .foregroundStyle(.indigo)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("出差模式 · \(trip.name)")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            if missingCount > 0 {
+                                Text("缺票 \(missingCount)")
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(Color.orange.opacity(0.16)))
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        Text("已归集 \(tripRecords.count) 笔 · 累计 ¥\(String(format: "%.2f", tripTotal)) · 点击核对与导出报销单")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - 出游模式进行中横幅
+    private func leisureTripActiveBannerSection(for trip: LeisureTripSession) -> some View {
+        let tripRecords = records.filter {
+            !$0.isIncome && !$0.isExcludedFromPersonalSpend &&
+            $0.projectTag?.trimmingCharacters(in: .whitespacesAndNewlines) == trip.name
+        }
+        let tripTotal = tripRecords.reduce(0.0) { $0 + $1.amount }
+
+        return Section {
+            Button {
+                Haptic.light()
+                showingLeisureTripSheet = true
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
+                            .fill(Color.teal.opacity(0.16))
+                            .frame(width: 40, height: 40)
+                        Image(systemName: "sun.max.fill")
+                            .font(.headline)
+                            .foregroundStyle(.teal)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("出游模式 · \(trip.name)")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            if trip.relaxDailyBudget {
+                                Text("不卡预算")
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(Color.teal.opacity(0.16)))
+                                    .foregroundStyle(.teal)
+                            }
+                        }
+                        Text("本次已花 ¥\(String(format: "%.2f", tripTotal))（\(tripRecords.count) 笔） · 点击查看出游账本")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     // MARK: - 统计卡片辅助视图
     private func statCard(title: String, amount: Double, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -778,7 +1081,21 @@ struct ExpenseTrackerView: View {
         var totalExpense = 0.0
         var titles: [String] = []
         var savedRecords: [ExpenseRecord] = []
+        var appliedTripTag: String? = nil
+        var markedPending = false
+        var markedRelaxedBudget = false
         for result in results {
+            let businessDefaults = tripManager.defaultsForNewExpense(
+                isIncome: result.isIncome,
+                forceDisableAutoTag: skipTripTagForCurrentQuickInput
+            )
+            let leisureDefaults = leisureManager.defaultsForNewExpense(
+                isIncome: result.isIncome,
+                forceDisableAutoTag: skipTripTagForCurrentQuickInput
+            )
+            let resolvedTag = businessDefaults.projectTag ?? leisureDefaults.projectTag
+            let resolvedExcludesBudget = !businessDefaults.isPending && leisureDefaults.excludesFromBudget
+
             let record = ExpenseRecord(
                 amount: result.amount,
                 isIncome: result.isIncome,
@@ -788,8 +1105,14 @@ struct ExpenseTrackerView: View {
                 date: result.date,
                 currencyCode: result.isForeignCurrency ? result.currency.rawValue : nil,
                 foreignAmount: result.foreignAmount,
-                exchangeRateToCNY: result.exchangeRateToCNY
+                exchangeRateToCNY: result.exchangeRateToCNY,
+                isPending: businessDefaults.isPending,
+                projectTag: resolvedTag,
+                excludesFromBudget: resolvedExcludesBudget
             )
+            if businessDefaults.isPending { markedPending = true }
+            if resolvedExcludesBudget { markedRelaxedBudget = true }
+            if let tag = resolvedTag { appliedTripTag = tag }
             record.splitCount = max(result.splitCount, 1)
             record.splitParticipants = result.splitParticipants
             context.insert(record)
@@ -807,6 +1130,16 @@ struct ExpenseTrackerView: View {
         }
         Haptic.success()
         quickInputText = ""
+        skipTripTagForCurrentQuickInput = false
+
+        let tripSuffix: String = {
+            if let tag = appliedTripTag {
+                if markedPending { return " · 待报销 #\(tag)" }
+                if markedRelaxedBudget { return " · 不卡预算 #\(tag)" }
+                return " · #\(tag)"
+            }
+            return markedRelaxedBudget ? " · 不卡预算" : ""
+        }()
 
         if results.count == 1, let result = results.first {
             let amountStr = String(format: "%.2f", result.amount)
@@ -816,12 +1149,12 @@ struct ExpenseTrackerView: View {
             }()
             let desc = result.isIncome
                 ? "已记入入账 ¥\(amountStr)\(foreignSuffix)"
-                : "已记入 ¥\(amountStr)（\(result.category.rawValue)\(foreignSuffix)）"
+                : "已记入 ¥\(amountStr)（\(result.category.rawValue)\(foreignSuffix)\(tripSuffix)）"
             showFeedback(desc)
             triggerTransactionMotion(isIncome: result.isIncome, amount: result.amount)
         } else {
             let totalStr = String(format: "%.2f", totalExpense)
-            showFeedback("已记入 \(results.count) 笔 · 合计 ¥\(totalStr)（\(titles.joined(separator: " / "))）")
+            showFeedback("已记入 \(results.count) 笔 · 合计 ¥\(totalStr)\(tripSuffix)（\(titles.joined(separator: " / "))）")
             triggerTransactionMotion(isIncome: false, amount: totalExpense)
         }
     }
@@ -993,13 +1326,16 @@ struct ExpenseTrackerView: View {
     private func confirmPendingRecord(_ item: ExpenseRecord) {
         AppMotion.animate(.spring(response: 0.35, dampingFraction: 0.8)) {
             item.isPending = false
+            if !item.isIncome {
+                item.isReimbursed = true
+            }
         }
         guard context.saveReportingFailure({ SaveFailureCenter.shared.report($0, action: "确认账目") }) else {
             Haptic.error()
             return
         }
         Haptic.success()
-        showFeedback(item.isIncome ? "已确认到账" : "已确认交割")
+        showFeedback(item.isIncome ? "已确认到账" : "已确认报销（不计入个人支出）")
     }
 
     @ViewBuilder
@@ -1077,9 +1413,11 @@ struct SafeToSpendCard: View {
     var fixedSpentThisMonth: Double
     var yesterdayFlexibleSpend: Double
     var todayFlexibleSpend: Double
+    var onOpenLeisureTrip: (() -> Void)? = nil
     @AppStorage("expense_monthly_budget") private var monthlyBudget: Double = 0
     @AppStorage("safe_to_spend_rhythm_mode") private var rhythmModeRaw: String = SpendingRhythmMode.weekendLeisure.rawValue
     @ObservedObject private var recurringManager = RecurringExpenseManager.shared
+    @ObservedObject private var leisureManager = LeisureTripModeManager.shared
     @State private var showingBudgetSheet = false
 
     private var rhythmMode: SpendingRhythmMode {
@@ -1090,12 +1428,14 @@ struct SafeToSpendCard: View {
         flexibleSpentThisMonth: Double,
         fixedSpentThisMonth: Double = 0,
         yesterdayFlexibleSpend: Double,
-        todayFlexibleSpend: Double
+        todayFlexibleSpend: Double,
+        onOpenLeisureTrip: (() -> Void)? = nil
     ) {
         self.flexibleSpentThisMonth = flexibleSpentThisMonth
         self.fixedSpentThisMonth = fixedSpentThisMonth
         self.yesterdayFlexibleSpend = yesterdayFlexibleSpend
         self.todayFlexibleSpend = todayFlexibleSpend
+        self.onOpenLeisureTrip = onOpenLeisureTrip
     }
 
     init(records: [ExpenseRecord], rhythmMode: SpendingRhythmMode = .weekendLeisure) {
@@ -1131,21 +1471,74 @@ struct SafeToSpendCard: View {
     }
 
     var body: some View {
-        Button {
-            showingBudgetSheet = true
-            Haptic.light()
-        } label: {
-            if let result {
-                configuredCard(result)
-            } else {
-                setUpCard
+        if leisureManager.isBudgetRelaxed, let activeTrip = leisureManager.activeTrip {
+            leisureRelaxedCard(trip: activeTrip)
+                .sheet(isPresented: $showingBudgetSheet) {
+                    BudgetEditSheet()
+                }
+        } else {
+            Button {
+                showingBudgetSheet = true
+                Haptic.light()
+            } label: {
+                if let result {
+                    configuredCard(result)
+                } else {
+                    setUpCard
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("查看或编辑月度预算")
+            .sheet(isPresented: $showingBudgetSheet) {
+                BudgetEditSheet()
             }
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("查看或编辑月度预算")
-        .sheet(isPresented: $showingBudgetSheet) {
-            BudgetEditSheet()
+    }
+
+    /// 出游模式开启「不卡日常预算」时的轻松卡片：暂停日常红字预警，保留出游与日常预算入口
+    private func leisureRelaxedCard(trip: LeisureTripSession) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("出游模式 · 不卡预算", systemImage: "sun.max.fill")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.teal)
+                Spacer()
+                Button {
+                    showingBudgetSheet = true
+                    Haptic.light()
+                } label: {
+                    Text("日常预算")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text("🌴 \(trip.name) 进行中，日常预算已暂停卡控")
+                .font(.system(.headline, design: .rounded).bold())
+                .foregroundStyle(.primary)
+
+            HStack {
+                Text("出游支出不扣减今日安心花，也不会弹出月预算超支提醒。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if let onOpenLeisureTrip {
+                    Button("出游账本") {
+                        Haptic.light()
+                        onOpenLeisureTrip()
+                    }
+                    .font(.caption.bold())
+                    .buttonStyle(.bordered)
+                    .tint(.teal)
+                    .controlSize(.mini)
+                }
+            }
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard(cornerRadius: AppRadius.banner)
     }
 
     /// 未设置月预算时的引导态：保证「月预算设置」入口始终可达
@@ -1769,6 +2162,20 @@ struct ExpenseRow: View {
                             .padding(.vertical, 1)
                             .background(Capsule().fill(Color.purple.opacity(0.14)))
                             .foregroundStyle(.purple)
+                    } else if item.isReimbursed {
+                        Text("已报销")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.green.opacity(0.14)))
+                            .foregroundStyle(.green)
+                    } else if item.excludesFromBudget {
+                        Text("不卡预算")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.teal.opacity(0.15)))
+                            .foregroundStyle(.teal)
                     }
                     if let project = item.projectTag, !project.isEmpty {
                         Text("#\(project)")
@@ -1777,6 +2184,12 @@ struct ExpenseRow: View {
                             .padding(.vertical, 1)
                             .background(Capsule().fill(Color.indigo.opacity(0.12)))
                             .foregroundStyle(.indigo)
+                    }
+                    if item.receiptImageData != nil {
+                        Image(systemName: "doc.text.image")
+                            .font(.caption2)
+                            .foregroundStyle(.blue)
+                            .accessibilityLabel("已附报销凭证")
                     }
                     Text(item.date.formatted(date: .omitted, time: .shortened))
                         .font(.caption2)
@@ -1815,6 +2228,9 @@ struct AddOrEditExpenseSheet: View {
     @Query(sort: \StoredItem.name) private var storedItems: [StoredItem]
 
     var recordToEdit: ExpenseRecord? = nil
+    var initialProjectTag: String? = nil
+    var initialPending: Bool? = nil
+    var initialExcludesFromBudget: Bool? = nil
     var onSaved: ((_ isIncome: Bool, _ amount: Double) -> Void)? = nil
 
     @State private var isIncome: Bool = false
@@ -1832,6 +2248,10 @@ struct AddOrEditExpenseSheet: View {
     @State private var splitParticipants = ""
     @State private var showingDeleteConfirm = false
     @State private var linkedItemID: UUID? = nil
+    @State private var isReimbursable: Bool = false
+    @State private var isReimbursed: Bool = false
+    @State private var excludesFromBudget: Bool = false
+    @State private var projectTag: String = ""
 
     // 原始单据拍摄与识别状态
     @State private var hasInitializedForm = false
@@ -1883,6 +2303,7 @@ struct AddOrEditExpenseSheet: View {
             Form {
                 amountSection
                 categorySection
+                reimbursementSection
                 receiptSection
                 linkedItemSection
                 timeSection
@@ -1990,6 +2411,10 @@ struct AddOrEditExpenseSheet: View {
             linkedItemID = record.linkedItemID
             splitCountString = String(max(record.splitCount, 1))
             splitParticipants = record.splitParticipants
+            isReimbursable = !record.isIncome && (record.isPending || record.isReimbursed)
+            isReimbursed = record.isReimbursed
+            excludesFromBudget = record.excludesFromBudget
+            projectTag = record.projectTag ?? ""
         } else {
             let pref = ExpenseCurrency.preferred()
             selectedCurrency = pref
@@ -1997,6 +2422,20 @@ struct AddOrEditExpenseSheet: View {
             if !isIncome {
                 selectedCategory = availableCategories.first ?? .food
             }
+            let tripDefaults = BusinessTripModeManager.shared.defaultsForNewExpense(
+                isIncome: isIncome,
+                explicitPending: initialPending ?? false,
+                explicitTag: initialProjectTag
+            )
+            let leisureDefaults = LeisureTripModeManager.shared.defaultsForNewExpense(
+                isIncome: isIncome,
+                explicitExcludesFromBudget: initialExcludesFromBudget ?? false,
+                explicitTag: initialProjectTag
+            )
+            isReimbursable = initialPending ?? tripDefaults.isPending
+            isReimbursed = false
+            excludesFromBudget = isReimbursable ? false : (initialExcludesFromBudget ?? leisureDefaults.excludesFromBudget)
+            projectTag = tripDefaults.projectTag ?? leisureDefaults.projectTag ?? ""
         }
     }
 
@@ -2194,6 +2633,92 @@ struct AddOrEditExpenseSheet: View {
     }
 
     @ViewBuilder
+    private var reimbursementSection: some View {
+        if !isIncome {
+            Section {
+                Toggle(isOn: $isReimbursable) {
+                    Label("计入出差 / 报销", systemImage: "briefcase.fill")
+                }
+                .tint(.indigo)
+                .onChange(of: isReimbursable) { _, newValue in
+                    if newValue {
+                        excludesFromBudget = false
+                        if projectTag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                           let activeName = BusinessTripModeManager.shared.activeTripName {
+                            projectTag = activeName
+                        }
+                    } else {
+                        isReimbursed = false
+                    }
+                }
+
+                if !isReimbursable {
+                    Toggle(isOn: $excludesFromBudget) {
+                        Label("不卡日常预算（出游/专项）", systemImage: "sun.max.fill")
+                    }
+                    .tint(.teal)
+                    .onChange(of: excludesFromBudget) { _, newValue in
+                        if newValue && projectTag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                           let activeLeisure = LeisureTripModeManager.shared.activeTripName {
+                            projectTag = activeLeisure
+                        }
+                    }
+                }
+
+                if isReimbursable {
+                    Picker("报销状态", selection: $isReimbursed) {
+                        Text("待报销").tag(false)
+                        Text("已报销").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                if isReimbursable || excludesFromBudget {
+                    TextField(
+                        isReimbursable ? "出差 / 项目标签（如：上海出差）" : "出游 / 行程标签（如：京都赏枫）",
+                        text: $projectTag
+                    )
+
+                    let suggestions = isReimbursable
+                        ? BusinessTripModeManager.shared.suggestedTripTags
+                        : LeisureTripModeManager.shared.knownTripTags
+                    if !suggestions.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(suggestions.prefix(6), id: \.self) { tag in
+                                    let selected = projectTag.trimmingCharacters(in: .whitespacesAndNewlines) == tag
+                                    let accent: Color = isReimbursable ? .indigo : .teal
+                                    Button("#\(tag)") {
+                                        projectTag = tag
+                                        Haptic.selection()
+                                    }
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(selected ? accent : accent.opacity(0.12)))
+                                    .foregroundStyle(selected ? Color.white : accent)
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+
+                    Text(
+                        isReimbursable
+                            ? "报销支出不会计入个人今日/本月消费与预算提醒；建议在下方拍摄或导入发票凭证，方便导出报销单。"
+                            : "开启后这笔消费不扣减「今日安心花」，也不会触发日常月预算超支告警。"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("出差报销与出游")
+            }
+        }
+    }
+
+    @ViewBuilder
     private var receiptSection: some View {
         Section("原始单据与智能识别") {
             if let data = receiptImageData, let image = UIImage(data: data) {
@@ -2330,16 +2855,22 @@ struct AddOrEditExpenseSheet: View {
                     Button {
                         showingCamera = true
                     } label: {
-                        Label("拍照识别", systemImage: "camera.fill")
-                            .frame(maxWidth: .infinity)
+                        HStack(spacing: 6) {
+                            Image(systemName: "camera.fill")
+                            Text("拍照识别")
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
 
                     Button {
                         showingPhotoPicker = true
                     } label: {
-                        Label("相册导入", systemImage: "photo.on.rectangle")
-                            .frame(maxWidth: .infinity)
+                        HStack(spacing: 6) {
+                            Image(systemName: "photo.on.rectangle")
+                            Text("相册导入")
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                 }
@@ -2553,6 +3084,12 @@ struct AddOrEditExpenseSheet: View {
             selectedCurrency.setCustomRateToCNY(rate)
         }
 
+        let cleanProjectTag = projectTag.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalProjectTag: String? = (!isIncome && !cleanProjectTag.isEmpty) ? cleanProjectTag : nil
+        let finalPending: Bool = !isIncome && isReimbursable && !isReimbursed
+        let finalReimbursed: Bool = !isIncome && isReimbursable && isReimbursed
+        let finalExcludesFromBudget: Bool = !isIncome && !isReimbursable && excludesFromBudget
+
         if let record = recordToEdit {
             // 同步热量记录需要知道账单改动前的状态
             let oldTitle = record.title
@@ -2568,6 +3105,10 @@ struct AddOrEditExpenseSheet: View {
             record.currencyCode = isForeign ? selectedCurrency.rawValue : nil
             record.foreignAmount = isForeign ? inputAmount : nil
             record.exchangeRateToCNY = isForeign ? rate : nil
+            record.isPending = isIncome ? record.isPending : finalPending
+            record.isReimbursed = finalReimbursed
+            record.excludesFromBudget = finalExcludesFromBudget
+            record.projectTag = finalProjectTag
             record.receiptImageData = receiptImageData
             record.linkedItemID = linkedItemID
             record.splitCount = max(Int(splitCountString) ?? 1, 1)
@@ -2594,7 +3135,11 @@ struct AddOrEditExpenseSheet: View {
                 date: date,
                 currencyCode: isForeign ? selectedCurrency.rawValue : nil,
                 foreignAmount: isForeign ? inputAmount : nil,
-                exchangeRateToCNY: isForeign ? rate : nil
+                exchangeRateToCNY: isForeign ? rate : nil,
+                isPending: finalPending,
+                projectTag: finalProjectTag,
+                isReimbursed: finalReimbursed,
+                excludesFromBudget: finalExcludesFromBudget
             )
             context.insert(record)
             record.receiptImageData = receiptImageData

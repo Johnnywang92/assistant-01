@@ -202,7 +202,7 @@ struct CompletedTodoHistoryView: View {
             .themedScrollContentBackground()
             .themedAppBackground()
             .themedRow()
-            .navigationTitle("已完成事项归档")
+            .navigationTitle("已完成待办")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

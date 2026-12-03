@@ -172,12 +172,15 @@ private struct VehicleCardView: View {
                     onQuickExpense(vehicle.powerType.energyVerb)
                     Haptic.light()
                 } label: {
-                    Label("记\(vehicle.powerType.energyVerb)", systemImage: vehicle.powerType.icon)
-                        .font(.caption.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.accentColor.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: AppRadius.chip))
+                    HStack(spacing: 4) {
+                        Image(systemName: vehicle.powerType.icon)
+                        Text("记\(vehicle.powerType.energyVerb)")
+                    }
+                    .font(.caption.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color.accentColor.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: AppRadius.chip))
                 }
                 .buttonStyle(.plain)
 
@@ -185,13 +188,16 @@ private struct VehicleCardView: View {
                     onQuickExpense("保养")
                     Haptic.light()
                 } label: {
-                    Label("记保养", systemImage: "wrench.and.screwdriver")
-                        .font(.caption.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.orange.opacity(0.12))
-                        .foregroundStyle(.orange)
-                        .clipShape(RoundedRectangle(cornerRadius: AppRadius.chip))
+                    HStack(spacing: 4) {
+                        Image(systemName: "wrench.and.screwdriver")
+                        Text("记保养")
+                    }
+                    .font(.caption.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color.orange.opacity(0.12))
+                    .foregroundStyle(.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: AppRadius.chip))
                 }
                 .buttonStyle(.plain)
 
@@ -199,13 +205,16 @@ private struct VehicleCardView: View {
                     onQuickExpense("停车/洗车")
                     Haptic.light()
                 } label: {
-                    Label("记杂项", systemImage: "parkingsign")
-                        .font(.caption.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.secondary.opacity(0.12))
-                        .foregroundStyle(.secondary)
-                        .clipShape(RoundedRectangle(cornerRadius: AppRadius.chip))
+                    HStack(spacing: 4) {
+                        Image(systemName: "parkingsign")
+                        Text("记杂项")
+                    }
+                    .font(.caption.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color.secondary.opacity(0.12))
+                    .foregroundStyle(.secondary)
+                    .clipShape(RoundedRectangle(cornerRadius: AppRadius.chip))
                 }
                 .buttonStyle(.plain)
             }

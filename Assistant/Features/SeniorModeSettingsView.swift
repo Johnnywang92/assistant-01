@@ -191,7 +191,7 @@ struct SeniorModeSettingsView: View {
                 .padding(.vertical, 4)
             }
         }
-        .navigationTitle("老年人大字关怀模式")
+        .navigationTitle("长辈模式")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

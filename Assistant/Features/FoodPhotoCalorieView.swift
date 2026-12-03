@@ -138,7 +138,7 @@ struct FoodPhotoCalorieView: View {
             .padding(.bottom, 64)
         }
         .themedAppBackground()
-        .navigationTitle("食物热量估算")
+        .navigationTitle("饮食热量")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $showingCamera) {
             FoodCameraPicker { image in
@@ -2988,7 +2988,7 @@ private struct FoodBanquetQuickEstimateSheet: View {
                 .padding(AppSpacing.md)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("宴席 / 聚餐快捷估算")
+            .navigationTitle("聚餐热量估算")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

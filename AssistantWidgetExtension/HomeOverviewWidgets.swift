@@ -1,3 +1,4 @@
+import AppIntents
 import AssistantCore
 import SwiftUI
 import WidgetKit
@@ -164,19 +165,65 @@ struct HomeOverviewAccessoryModifier: ViewModifier {
     }
 }
 
-// MARK: - 纪念日倒计时小组件（中号 4×2 + 锁屏）
+// MARK: - 纪念日倒计时小组件（中号 4×2 + 小号 2×2 + 锁屏，支持 30 分钟自动轮换与点击原地翻页）
+
+struct AnniversaryTimelineEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot
+    let activeIndex: Int
+}
+
+struct AnniversaryTimelineProvider: TimelineProvider {
+    /// 自动轮换间隔（30 分钟，符合 WidgetKit 刷新预算，避免触发系统限流）
+    private static let rotationInterval: TimeInterval = 30 * 60
+    /// 每次时间线预生成 12 帧（覆盖 6 小时）
+    private static let timelineSlots: Int = 12
+
+    func placeholder(in context: Context) -> AnniversaryTimelineEntry {
+        AnniversaryTimelineEntry(date: .now, snapshot: .empty, activeIndex: 0)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (AnniversaryTimelineEntry) -> Void) {
+        let snapshot = WidgetSnapshotStore.load()
+        let idx = WidgetSnapshotStore.anniversaryPageIndex(count: snapshot.anniversaries.count)
+        completion(AnniversaryTimelineEntry(date: .now, snapshot: snapshot, activeIndex: idx))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<AnniversaryTimelineEntry>) -> Void) {
+        let now = Date.now
+        let snapshot = WidgetSnapshotStore.load()
+        let count = snapshot.anniversaries.count
+
+        guard count > 1 else {
+            let entry = AnniversaryTimelineEntry(date: now, snapshot: snapshot, activeIndex: 0)
+            let nextRefresh = now.addingTimeInterval(3600)
+            completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+            return
+        }
+
+        let baseIndex = WidgetSnapshotStore.anniversaryPageIndex(count: count)
+        var entries: [AnniversaryTimelineEntry] = []
+        entries.reserveCapacity(Self.timelineSlots)
+        for slot in 0..<Self.timelineSlots {
+            let slotDate = now.addingTimeInterval(Double(slot) * Self.rotationInterval)
+            let idx = (baseIndex + slot) % count
+            entries.append(AnniversaryTimelineEntry(date: slotDate, snapshot: snapshot, activeIndex: idx))
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+}
 
 /// 纪念日倒计时。
 ///
 /// 数据来自主 App 写入的 `snapshot.anniversaries`，农历换算由 Core 统一处理
-/// （`AnniversaryCountdown`），扩展只渲染。
+/// （`AnniversaryCountdown`），扩展只渲染。支持每 30 分钟自动轮换及桌面点击原地翻页。
 struct AnniversaryCountdownWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "AnniversaryCountdownWidget", provider: SnapshotTimelineProvider()) { entry in
-            AnniversaryCountdownWidgetView(snapshot: entry.snapshot)
+        StaticConfiguration(kind: "AnniversaryCountdownWidget", provider: AnniversaryTimelineProvider()) { entry in
+            AnniversaryCountdownWidgetView(snapshot: entry.snapshot, activeIndex: entry.activeIndex)
         }
         .configurationDisplayName("纪念日倒数")
-        .description("下一个纪念日还有多少天，支持农历")
+        .description("支持多纪念日定时轮换与桌面翻页，支持农历")
         .supportedFamilies([.systemMedium, .systemSmall, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
@@ -184,6 +231,7 @@ struct AnniversaryCountdownWidget: Widget {
 
 struct AnniversaryCountdownWidgetView: View {
     let snapshot: WidgetSnapshot
+    let activeIndex: Int
 
     @Environment(\.widgetFamily) private var family
 
@@ -191,14 +239,32 @@ struct AnniversaryCountdownWidgetView: View {
         snapshot.anniversaries
     }
 
+    private var safeIndex: Int {
+        guard !entries.isEmpty else { return 0 }
+        return ((activeIndex % entries.count) + entries.count) % entries.count
+    }
+
+    private var currentEntry: WidgetAnniversaryEntry? {
+        guard !entries.isEmpty else { return nil }
+        return entries[safeIndex]
+    }
+
+    /// 除当前展示项外的其余纪念日（按轮换顺序排列）
+    private var rotatedOthers: [WidgetAnniversaryEntry] {
+        guard entries.count > 1 else { return [] }
+        return (1..<entries.count).map { offset in
+            entries[(safeIndex + offset) % entries.count]
+        }
+    }
+
     var body: some View {
         Group {
-            if let first = entries.first {
+            if let current = currentEntry {
                 switch family {
                 case .systemSmall:
-                    smallCalendarCard(first)
+                    smallCalendarCard(current)
                 default:
-                    mediumCalendarCard(first)
+                    mediumCalendarCard(current)
                 }
             } else {
                 emptyState
@@ -206,7 +272,7 @@ struct AnniversaryCountdownWidgetView: View {
         }
         .widgetContainerBackground()
         .widgetURL(URL(string: "assistant://anniversaries"))
-        .modifier(AnniversaryAccessoryModifier(entry: entries.first))
+        .modifier(AnniversaryAccessoryModifier(entry: currentEntry))
     }
 
     private func calendarHeaderText(for entry: WidgetAnniversaryEntry) -> String {
@@ -219,17 +285,17 @@ struct AnniversaryCountdownWidgetView: View {
     // MARK: 小号（2×2 全铺整页台历卡片，无外围白边）
 
     @ViewBuilder
-    private func smallCalendarCard(_ first: WidgetAnniversaryEntry) -> some View {
+    private func smallCalendarCard(_ current: WidgetAnniversaryEntry) -> some View {
         VStack(spacing: 0) {
             // 日历顶栏 + 装订孔（铺满顶部，避开小组件圆角）
             HStack(spacing: 4) {
                 ringHole
                 Spacer(minLength: 2)
-                Text(calendarHeaderText(for: first))
+                Text(calendarHeaderText(for: current))
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                if first.isLunar {
+                if current.isLunar {
                     Text("农历")
                         .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(.white)
@@ -260,22 +326,23 @@ struct AnniversaryCountdownWidgetView: View {
                     .frame(height: 0.75)
 
                 VStack(spacing: 3) {
-                    Text(first.title)
+                    Text(current.title)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(.label))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
 
-                    if first.daysUntil == 0 {
+                    if current.daysUntil == 0 {
                         Text("今天")
                             .font(.system(size: 34, weight: .heavy, design: .rounded))
                             .foregroundStyle(WidgetTheme.anniversaryAccent)
                             .lineLimit(1)
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text("\(first.daysUntil)")
+                            Text("\(current.daysUntil)")
                                 .font(.system(size: 40, weight: .bold, design: .rounded))
                                 .monospacedDigit()
+                                .contentTransition(.numericText())
                                 .foregroundStyle(Color(.label))
                                 .minimumScaleFactor(0.6)
                                 .lineLimit(1)
@@ -285,14 +352,45 @@ struct AnniversaryCountdownWidgetView: View {
                         }
                     }
 
-                    Text(first.yearsCount > 1
-                         ? "第 \(first.yearsCount) 年 · 已伴 \(first.passedDays) 天"
-                         : "已相伴 \(first.passedDays) 天")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Color(.secondaryLabel))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    if entries.count > 1 {
+                        HStack(spacing: 4) {
+                            Text(current.yearsCount > 1
+                                 ? "第\(current.yearsCount)年 · \(current.passedDays)天"
+                                 : "已伴 \(current.passedDays) 天")
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(Color(.secondaryLabel))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+
+                            Spacer(minLength: 2)
+
+                            Button(intent: FlipAnniversaryWidgetIntent(step: 1)) {
+                                HStack(spacing: 2) {
+                                    Text("\(safeIndex + 1)/\(entries.count)")
+                                        .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                                        .monospacedDigit()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 7.5, weight: .bold))
+                                }
+                                .foregroundStyle(WidgetTheme.anniversaryAccent)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(WidgetTheme.anniversaryAccent.opacity(0.12)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } else {
+                        Text(current.yearsCount > 1
+                             ? "第 \(current.yearsCount) 年 · 已伴 \(current.passedDays) 天"
+                             : "已相伴 \(current.passedDays) 天")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Color(.secondaryLabel))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
+                .id(current.id)
+                .transition(.push(from: .bottom))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             }
@@ -304,9 +402,9 @@ struct AnniversaryCountdownWidgetView: View {
     // MARK: 中号（4×2 全铺横向台历卡片，无外围白边）
 
     @ViewBuilder
-    private func mediumCalendarCard(_ first: WidgetAnniversaryEntry) -> some View {
+    private func mediumCalendarCard(_ current: WidgetAnniversaryEntry) -> some View {
         VStack(spacing: 0) {
-            // 顶部整宽日历色带 + 装订孔
+            // 顶部整宽日历色带 + 装订孔 + 翻页按钮
             HStack(spacing: 6) {
                 ringHole
 
@@ -315,7 +413,7 @@ struct AnniversaryCountdownWidgetView: View {
                         .font(.system(size: 10.5, weight: .bold))
                     Text("纪念日")
                         .font(.system(size: 11.5, weight: .bold))
-                    if first.isLunar {
+                    if current.isLunar {
                         Text("农历")
                             .font(.system(size: 8.5, weight: .bold))
                             .padding(.horizontal, 4)
@@ -327,11 +425,28 @@ struct AnniversaryCountdownWidgetView: View {
 
                 Spacer(minLength: 4)
 
-                if let nextDate = first.nextDate {
+                if let nextDate = current.nextDate {
                     Text("\(AnniversaryCalendarDateFormat.monthDayText(nextDate)) · \(AnniversaryCalendarDateFormat.weekdayText(nextDate))")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.95))
                         .lineLimit(1)
+                }
+
+                if entries.count > 1 {
+                    Button(intent: FlipAnniversaryWidgetIntent(step: 1)) {
+                        HStack(spacing: 2) {
+                            Text("\(safeIndex + 1)/\(entries.count)")
+                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(.white.opacity(0.22)))
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 ringHole
@@ -351,16 +466,17 @@ struct AnniversaryCountdownWidgetView: View {
             HStack(spacing: 14) {
                 // 左侧大号倒计时
                 VStack(spacing: 2) {
-                    if first.daysUntil == 0 {
+                    if current.daysUntil == 0 {
                         Text("今天")
                             .font(.system(size: 32, weight: .heavy, design: .rounded))
                             .foregroundStyle(WidgetTheme.anniversaryAccent)
                             .lineLimit(1)
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text("\(first.daysUntil)")
+                            Text("\(current.daysUntil)")
                                 .font(.system(size: 38, weight: .bold, design: .rounded))
                                 .monospacedDigit()
+                                .contentTransition(.numericText())
                                 .foregroundStyle(Color(.label))
                                 .minimumScaleFactor(0.6)
                                 .lineLimit(1)
@@ -370,7 +486,7 @@ struct AnniversaryCountdownWidgetView: View {
                         }
                     }
 
-                    Text(first.daysUntil == 0 ? "第 \(first.yearsCount) 年" : "天后 · 第\(first.yearsCount)年")
+                    Text(current.daysUntil == 0 ? "第 \(current.yearsCount) 年" : "天后 · 第\(current.yearsCount)年")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(WidgetTheme.anniversaryAccent)
                         .lineLimit(1)
@@ -385,17 +501,17 @@ struct AnniversaryCountdownWidgetView: View {
 
                 // 右侧标题、里程碑与后续预告
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(first.title)
+                    Text(current.title)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Color(.label))
                         .lineLimit(1)
 
-                    Text("已相伴 \(first.passedDays) 天")
+                    Text("已相伴 \(current.passedDays) 天")
                         .font(.system(size: 10.5))
                         .foregroundStyle(Color(.secondaryLabel))
                         .lineLimit(1)
 
-                    let others = entries.dropFirst().prefix(2)
+                    let others = rotatedOthers.prefix(2)
                     if !others.isEmpty {
                         Divider().opacity(0.45).padding(.vertical, 2)
                         VStack(alignment: .leading, spacing: 3) {
@@ -433,6 +549,8 @@ struct AnniversaryCountdownWidgetView: View {
                     Spacer(minLength: 0)
                 }
             }
+            .id(current.id)
+            .transition(.push(from: .bottom))
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -744,7 +744,7 @@ struct ItemStorageVaultView: View {
         .themedScrollContentBackground()
         .themedAppBackground()
         .themedRow()
-        .navigationTitle("物品收纳找物")
+        .navigationTitle("物品收纳")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: Text(L10n.tr("搜索物品名称、存放位置、常备药或适应症…")))
         .overlay {
@@ -1224,12 +1224,15 @@ struct AddOrEditStoredItemSheet: View {
                             showingCamera = true
                             Haptic.light()
                         } label: {
-                            Label("直接拍照识物", systemImage: "camera.fill")
-                                .font(.subheadline.bold())
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
-                                .background(RoundedRectangle(cornerRadius: AppRadius.medium).fill(Color.indigo.opacity(0.12)))
-                                .foregroundStyle(.indigo)
+                            HStack(spacing: 6) {
+                                Image(systemName: "camera.fill")
+                                Text("直接拍照识物")
+                            }
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: AppRadius.medium).fill(Color.indigo.opacity(0.12)))
+                            .foregroundStyle(.indigo)
                         }
                         .buttonStyle(.plain)
 
@@ -1238,12 +1241,15 @@ struct AddOrEditStoredItemSheet: View {
                             matching: .images,
                             photoLibrary: .shared()
                         ) {
-                            Label(selectedImageData == nil ? "从相册选图" : "更换照片", systemImage: "photo.on.rectangle")
-                                .font(.subheadline.bold())
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
-                                .background(RoundedRectangle(cornerRadius: AppRadius.medium).fill(Color(.tertiarySystemFill)))
-                                .foregroundStyle(.primary)
+                            HStack(spacing: 6) {
+                                Image(systemName: "photo.on.rectangle")
+                                Text(selectedImageData == nil ? "从相册选图" : "更换照片")
+                            }
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: AppRadius.medium).fill(Color(.tertiarySystemFill)))
+                            .foregroundStyle(.primary)
                         }
                         .buttonStyle(.plain)
                     }

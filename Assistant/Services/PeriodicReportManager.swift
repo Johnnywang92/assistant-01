@@ -171,6 +171,12 @@ struct PeriodicReportData: Identifiable {
     let vitality: VitalityEvaluation?
     let healthSnapshot: HealthDaySnapshot?
 
+    // 第 3~4 周：跨领域规律洞察（含 8 天样本量门槛）、避坑账单（金额标明预计）、柔性完成率与冷启动迷你周报
+    let crossDomainInsights: [CrossDomainInsight]
+    let avoidanceBill: AvoidanceBillSummary?
+    let flexibleCompletion: FlexibleCompletionSummary?
+    let coldStartMiniWeeklyText: String?
+
     // 成就等级评估
     var achievementLevel: String {
         if completionRate >= 0.8 && completedTodos.count >= 3 {
@@ -847,6 +853,16 @@ final class PeriodicReportManager: ObservableObject {
             vitality: vitality
         )
 
+        let retentionReport = buildRetentionReportExtras(
+            period: period,
+            startDate: startDate,
+            endDate: endDate,
+            periodDays: periodDays,
+            allExpenses: allExpenses,
+            allTodos: allTodos,
+            context: context
+        )
+
         return PeriodicReportData(
             period: period,
             targetDate: targetDate,
@@ -876,8 +892,148 @@ final class PeriodicReportManager: ObservableObject {
             suggestions: suggestions,
             trendSummary: trendSummary,
             vitality: vitality,
-            healthSnapshot: healthSnapshot
+            healthSnapshot: healthSnapshot,
+            crossDomainInsights: retentionReport.crossDomainInsights,
+            avoidanceBill: retentionReport.avoidanceBill,
+            flexibleCompletion: retentionReport.flexibleCompletion,
+            coldStartMiniWeeklyText: retentionReport.coldStartMiniWeeklyText
         )
+    }
+
+    // MARK: - 跨领域洞察、避坑账单与柔性完成率（第 3~4 周）
+
+    private struct RetentionReportExtras {
+        let crossDomainInsights: [CrossDomainInsight]
+        let avoidanceBill: AvoidanceBillSummary?
+        let flexibleCompletion: FlexibleCompletionSummary?
+        let coldStartMiniWeeklyText: String?
+    }
+
+    private func buildRetentionReportExtras(
+        period: ReportPeriodType,
+        startDate: Date,
+        endDate: Date,
+        periodDays: Int,
+        allExpenses: [ExpenseRecord],
+        allTodos: [TodoItem],
+        context: ModelContext
+    ) -> RetentionReportExtras {
+        let cal = Calendar.current
+
+        // 1. 柔性完成率（统计本期内有留痕的天数 / 总天数，补充 habitStreakCount）
+        var periodActiveDayKeys = Set<String>()
+        var periodEntryCount = 0
+        for exp in allExpenses where exp.date >= startDate && exp.date < endDate {
+            periodActiveDayKeys.insert(MicroInsightEngine.makeDayKey(exp.date, calendar: cal))
+            periodEntryCount += 1
+        }
+        for todo in allTodos {
+            if let doneAt = todo.completedAt, doneAt >= startDate && doneAt < endDate {
+                periodActiveDayKeys.insert(MicroInsightEngine.makeDayKey(doneAt, calendar: cal))
+                periodEntryCount += 1
+            }
+        }
+        let allMoods = (try? context.fetch(FetchDescriptor<MoodCheckInRecord>())) ?? []
+        for mood in allMoods where mood.day >= startDate && mood.day < endDate {
+            periodActiveDayKeys.insert(MicroInsightEngine.makeDayKey(mood.day, calendar: cal))
+            periodEntryCount += 1
+        }
+
+        let flexibleCompletion: FlexibleCompletionSummary? = (period == .daily)
+            ? nil
+            : FlexibleCompletionSummary(activeDays: periodActiveDayKeys.count, totalDays: max(1, periodDays))
+
+        guard RetentionFeatureFlags.crossDomainReportEnabled, period != .daily else {
+            return RetentionReportExtras(
+                crossDomainInsights: [],
+                avoidanceBill: nil,
+                flexibleCompletion: flexibleCompletion,
+                coldStartMiniWeeklyText: nil
+            )
+        }
+
+        // 2. 跨领域规律（回溯近 30 天聚合天级样本，由 Core 强制执行 ≥8 天 + 两组各 ≥3 天门槛）
+        let lookbackStart = cal.date(byAdding: .day, value: -30, to: endDate) ?? startDate
+        let healthSnaps = (try? context.fetch(FetchDescriptor<HealthDaySnapshotRecord>(
+            predicate: #Predicate { $0.day >= lookbackStart && $0.day < endDate }
+        ))) ?? []
+
+        var sleepByDay: [String: Double] = [:]
+        for snap in healthSnaps {
+            if let sleep = snap.sleepHours, sleep > 0 {
+                sleepByDay[MicroInsightEngine.makeDayKey(snap.day, calendar: cal)] = sleep
+            }
+        }
+
+        var moodByDay: [String: Int] = [:]
+        for mood in allMoods where mood.day >= lookbackStart && mood.day < endDate {
+            moodByDay[MicroInsightEngine.makeDayKey(mood.day, calendar: cal)] = mood.moodScore
+        }
+
+        var expenseByDay: [String: (total: Double, food: Double, date: Date)] = [:]
+        for exp in allExpenses where !exp.isIncome && !exp.isExcludedFromDailyBudget && exp.date >= lookbackStart && exp.date < endDate {
+            let key = MicroInsightEngine.makeDayKey(exp.date, calendar: cal)
+            var current = expenseByDay[key] ?? (0, 0, exp.date)
+            current.total += exp.amount
+            if exp.category == .food {
+                current.food += exp.amount
+            }
+            expenseByDay[key] = current
+        }
+
+        let allDayKeys = Set(sleepByDay.keys).union(moodByDay.keys).union(expenseByDay.keys)
+        let samples: [CrossDomainDaySample] = allDayKeys.map { key in
+            let expInfo = expenseByDay[key]
+            let isWeekend: Bool = {
+                if let date = expInfo?.date {
+                    let wd = cal.component(.weekday, from: date)
+                    return wd == 1 || wd == 7
+                }
+                return false
+            }()
+            return CrossDomainDaySample(
+                dayKey: key,
+                sleepHours: sleepByDay[key],
+                moodScore: moodByDay[key],
+                totalExpense: expInfo?.total ?? 0,
+                foodExpense: expInfo?.food ?? 0,
+                isWeekend: isWeekend
+            )
+        }
+
+        let crossInsights = CrossDomainReportEngine.analyzeInsights(from: samples)
+        let coldStartText: String? = (period == .weekly && crossInsights.isEmpty)
+            ? CrossDomainReportEngine.coldStartMiniWeeklyCopy(activeDays: allDayKeys.count, totalEntries: periodEntryCount)
+            : nil
+
+        // 3. 避坑账单（统计本期订阅/临期/取件提醒完成与预计避免的隐性损失）
+        let subTodos = allTodos.filter { $0.type == .subscription && $0.createdAt >= startDate && $0.createdAt < endDate }
+        let expTodos = allTodos.filter { $0.type == .itemExpiry && $0.createdAt >= startDate && $0.createdAt < endDate }
+        let doneParcels = allTodos.filter { $0.type == .parcel && $0.status == .done && ($0.completedAt ?? $0.createdAt) >= startDate && ($0.completedAt ?? $0.createdAt) < endDate }
+
+        let estimatedSubSaved: Double = subTodos.reduce(0.0) { acc, item in
+            acc + extractFirstNumber(from: item.detail ?? item.title)
+        }
+        let billCandidate = AvoidanceBillSummary(
+            subscriptionRemindersCount: subTodos.count,
+            expiryRemindersCount: expTodos.count,
+            parcelsCompletedCount: doneParcels.count,
+            estimatedSavedAmount: estimatedSubSaved
+        )
+        let avoidanceBill = billCandidate.totalAvoidanceCount > 0 ? billCandidate : nil
+
+        return RetentionReportExtras(
+            crossDomainInsights: crossInsights,
+            avoidanceBill: avoidanceBill,
+            flexibleCompletion: flexibleCompletion,
+            coldStartMiniWeeklyText: coldStartText
+        )
+    }
+
+    private func extractFirstNumber(from text: String) -> Double {
+        let pattern = #"[0-9]+(?:\.[0-9]+)?"#
+        guard let range = text.range(of: pattern, options: .regularExpression) else { return 0 }
+        return Double(text[range]) ?? 0
     }
 
     // MARK: - 趋势与变化分析

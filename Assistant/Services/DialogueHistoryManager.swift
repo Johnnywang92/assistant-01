@@ -33,6 +33,16 @@ final class DialogueHistoryManager {
             do {
                 let expiredList = try context.fetch(descriptor)
                 guard !expiredList.isEmpty else { return }
+
+                // L2 过期前蒸馏保护：开启蒸馏开关时，必须先将过期对话成功蒸馏并落盘，才允许删除原始流水
+                if RetentionFeatureFlags.memoryDistillationEnabled {
+                    let distilled = MemoryDistillationService.shared.distillDialogueRecords(expiredList, context: context)
+                    guard distilled else {
+                        Self.log.error("过期对话蒸馏未完成，跳过本轮物理删除以防数据丢失")
+                        return
+                    }
+                }
+
                 for record in expiredList {
                     context.delete(record)
                 }

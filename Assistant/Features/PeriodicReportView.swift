@@ -135,6 +135,14 @@ struct PeriodicReportView: View {
                         suggestionsCard
                     }
 
+                    // 4.6 柔性完成率 + 跨领域规律洞察 + 避坑账单（第 3~4 周）
+                    if reportData.flexibleCompletion != nil
+                        || !reportData.crossDomainInsights.isEmpty
+                        || reportData.avoidanceBill != nil
+                        || reportData.coldStartMiniWeeklyText != nil {
+                        retentionInsightsSection
+                    }
+
                     // 5. 待办完成成果清单卡片
                     todosAccomplishedCard
 
@@ -615,6 +623,104 @@ struct PeriodicReportView: View {
             RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
                 .strokeBorder(Color.purple.opacity(0.18), lineWidth: 1)
         )
+    }
+
+    // MARK: - 4.6 柔性完成率、跨领域洞察与避坑账单
+
+    private var retentionInsightsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let flex = reportData.flexibleCompletion {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Label(L10n.tr("记录节奏"), systemImage: "calendar.badge.checkmark")
+                            .font(.subheadline.bold())
+                        Spacer()
+                        Text(flex.labelText)
+                            .font(.subheadline.bold().monospacedDigit())
+                            .foregroundStyle(.indigo)
+                    }
+                    ProgressView(value: flex.ratio)
+                        .tint(.indigo)
+                    Text(flex.encouragementText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous))
+            }
+
+            if let bill = reportData.avoidanceBill {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Label(L10n.tr("小助避坑账单"), systemImage: "shield.checkered")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.green)
+                        Spacer()
+                        Text(L10n.tr("金额为预计值"))
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    Text(bill.headlineText)
+                        .font(.subheadline.weight(.medium))
+                    HStack(spacing: 12) {
+                        if bill.subscriptionRemindersCount > 0 {
+                            Label("\(L10n.tr("续费预警")) \(bill.subscriptionRemindersCount)", systemImage: "creditcard")
+                        }
+                        if bill.expiryRemindersCount > 0 {
+                            Label("\(L10n.tr("临期提醒")) \(bill.expiryRemindersCount)", systemImage: "clock.badge.exclamationmark")
+                        }
+                        if bill.parcelsCompletedCount > 0 {
+                            Label("\(L10n.tr("按时取件")) \(bill.parcelsCompletedCount)", systemImage: "shippingbox")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous))
+            }
+
+            if !reportData.crossDomainInsights.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label(L10n.tr("跨领域规律发现"), systemImage: "sparkles")
+                            .font(.subheadline.bold())
+                        Spacer()
+                        Text(L10n.tr("仅统计相关趋势"))
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    ForEach(reportData.crossDomainInsights) { insight in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(insight.title)
+                                .font(.caption.bold())
+                                .foregroundStyle(.purple)
+                            Text(insight.detail)
+                                .font(.subheadline)
+                            Text(insight.sampleFootnote)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous))
+                    }
+                }
+                .padding(14)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous))
+            } else if let miniCopy = reportData.coldStartMiniWeeklyText {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "sparkle.magnifyingglass")
+                        .foregroundStyle(.purple)
+                    Text(miniCopy)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous))
+            }
+        }
     }
 
     // MARK: - 4.5 行动建议卡片

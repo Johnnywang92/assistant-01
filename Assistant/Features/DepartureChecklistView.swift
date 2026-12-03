@@ -337,7 +337,7 @@ struct DepartureChecklistView: View {
         .scrollContentBackground(isCustomBackgroundActive ? .hidden : .automatic)
         .themedAppBackground()
         .themedRow()
-        .navigationTitle("出门防遗忘清单")
+        .navigationTitle("出门清单")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -922,7 +922,7 @@ struct AddDepartureCheckItemSheet: View {
                     }
                 }
             }
-            .navigationTitle(isEditing ? "编辑随身防丢装备" : "添加随身防丢装备")
+            .navigationTitle(isEditing ? "编辑物品" : "添加物品")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

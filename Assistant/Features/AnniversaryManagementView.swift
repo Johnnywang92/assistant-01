@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 
@@ -33,6 +34,13 @@ struct AnniversaryManagementView: View {
                 )
             } else {
                 Section {
+                    AnniversaryFlipCalendarDeck(items: sortedAnniversaries)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+
+                Section("全部纪念日") {
                     ForEach(sortedAnniversaries) { item in
                         AnniversaryCardRow(item: item)
                             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
@@ -67,6 +75,354 @@ struct AnniversaryManagementView: View {
         }
         if context.saveReportingFailure({ SaveFailureCenter.shared.report($0, action: "保存") }) {
             WidgetSnapshotSyncController.shared.refreshSnapshot(context: context)
+        }
+    }
+}
+
+// MARK: - 台历 3D 翻页卡片（支持手势翻页与自动轮播）
+
+private struct AnniversaryFlipCalendarDeck: View {
+    let items: [AnniversaryItem]
+
+    @State private var currentIndex: Int = 0
+    @State private var underneathIndex: Int = 0
+    @State private var flipAngle: Double = 0
+    @State private var isFlipping: Bool = false
+    @State private var isAutoFlipEnabled: Bool = true
+    @State private var lastManualFlipAt: Date = .distantPast
+
+    private let autoFlipTimer = Timer.publish(every: 4.0, on: .main, in: .common).autoconnect()
+
+    private var safeCurrentIndex: Int {
+        guard !items.isEmpty else { return 0 }
+        return min(max(currentIndex, 0), items.count - 1)
+    }
+
+    private var safeUnderneathIndex: Int {
+        guard !items.isEmpty else { return 0 }
+        return min(max(underneathIndex, 0), items.count - 1)
+    }
+
+    private var topPageOpacity: Double {
+        let absAngle = abs(flipAngle)
+        if absAngle <= 60 { return 1.0 }
+        return max(0, 1.0 - (absAngle - 60) / 35.0)
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                // 底部纸堆厚度装饰
+                if items.count > 1 {
+                    RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
+                        .fill(AppColor.surface.opacity(0.65))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                        )
+                        .padding(.horizontal, 10)
+                        .offset(y: 10)
+
+                    RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
+                        .fill(AppColor.surface.opacity(0.85))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                        )
+                        .padding(.horizontal, 5)
+                        .offset(y: 5)
+                }
+
+                // 下层待显露页
+                if items.count > 1 {
+                    flipCalendarSheet(items[safeUnderneathIndex])
+                        .scaleEffect(isFlipping ? 0.99 : 0.97)
+                        .opacity(isFlipping ? 1.0 : 0.85)
+                }
+
+                // 顶层可翻页台历
+                flipCalendarSheet(items[safeCurrentIndex])
+                    .opacity(topPageOpacity)
+                    .rotation3DEffect(
+                        .degrees(flipAngle),
+                        axis: (x: 1, y: 0, z: 0),
+                        anchor: .top,
+                        perspective: 0.45
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        guard items.count > 1 else { return }
+                        lastManualFlipAt = .now
+                        flipForward()
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 24)
+                            .onEnded { value in
+                                guard items.count > 1 else { return }
+                                lastManualFlipAt = .now
+                                let dx = value.translation.width
+                                let dy = value.translation.height
+                                if abs(dx) > abs(dy) {
+                                    if dx < -24 { flipForward() }
+                                    else if dx > 24 { flipBackward() }
+                                } else {
+                                    if dy < -24 { flipForward() }
+                                    else if dy > 24 { flipBackward() }
+                                }
+                            }
+                    )
+            }
+            .padding(.bottom, items.count > 1 ? 8 : 0)
+
+            // 翻页控制栏（仅多条纪念日时展示）
+            if items.count > 1 {
+                HStack(spacing: 10) {
+                    Button {
+                        lastManualFlipAt = .now
+                        flipBackward()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.caption.bold())
+                            .frame(width: 28, height: 26)
+                            .background(Capsule().fill(Color(.tertiarySystemFill)))
+                            .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("上一页纪念日")
+
+                    Text("\(safeCurrentIndex + 1) / \(items.count)")
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    Button {
+                        lastManualFlipAt = .now
+                        flipForward()
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.bold())
+                            .frame(width: 28, height: 26)
+                            .background(Capsule().fill(Color(.tertiarySystemFill)))
+                            .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("下一页纪念日")
+
+                    Spacer()
+
+                    Button {
+                        Haptic.selection()
+                        isAutoFlipEnabled.toggle()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: isAutoFlipEnabled ? "play.circle.fill" : "pause.circle")
+                                .font(.caption)
+                            Text(isAutoFlipEnabled ? "自动翻页" : "已暂停")
+                                .font(.caption2.bold())
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule().fill(
+                                isAutoFlipEnabled
+                                    ? WidgetTheme.anniversaryAccent.opacity(0.14)
+                                    : Color(.tertiarySystemFill)
+                            )
+                        )
+                        .foregroundStyle(isAutoFlipEnabled ? WidgetTheme.anniversaryAccent : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .onAppear {
+            syncUnderneathForForward()
+        }
+        .onChange(of: items.count) { _, newCount in
+            if newCount == 0 {
+                currentIndex = 0
+                underneathIndex = 0
+            } else {
+                currentIndex = min(currentIndex, newCount - 1)
+                syncUnderneathForForward()
+            }
+        }
+        .onReceive(autoFlipTimer) { _ in
+            guard isAutoFlipEnabled, items.count > 1, !isFlipping else { return }
+            // 用户刚手动翻过页时跳过紧邻的一次自动翻页，避免抢手
+            if Date.now.timeIntervalSince(lastManualFlipAt) < 3.0 { return }
+            flipForward(playHaptic: false)
+        }
+    }
+
+    private func accentColor(for item: AnniversaryItem) -> Color {
+        switch item.category {
+        case "家人生日", "朋友生日", "生日":
+            return AppColor.warning
+        case "人生里程碑", "重要里程碑":
+            return AppColor.info
+        default:
+            return WidgetTheme.anniversaryAccent
+        }
+    }
+
+    private func categoryIcon(for item: AnniversaryItem) -> String {
+        switch item.category {
+        case "家人生日", "朋友生日", "生日":
+            return "birthday.cake.fill"
+        case "人生里程碑", "重要里程碑":
+            return "flag.fill"
+        default:
+            return "heart.fill"
+        }
+    }
+
+    private func flipCalendarSheet(_ item: AnniversaryItem) -> some View {
+        let accent = accentColor(for: item)
+        return VStack(spacing: 0) {
+            // 台历顶部色带 + 双装订环
+            HStack(spacing: 8) {
+                ringHole
+                HStack(spacing: 4) {
+                    Image(systemName: categoryIcon(for: item))
+                        .font(.caption2.bold())
+                    Text(L10n.tr(item.category))
+                        .font(.caption.bold())
+                    if item.isLunar {
+                        Text("农历")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(.white.opacity(0.24)))
+                    }
+                }
+                .foregroundStyle(.white)
+
+                Spacer(minLength: 4)
+
+                Text(AnniversaryCalendarDateFormat.fullCalendarDateText(item.nextAnniversaryDate))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineLimit(1)
+
+                ringHole
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .padding(.vertical, 10)
+            .background(
+                LinearGradient(
+                    colors: [accent, accent.opacity(0.84)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+
+            // 日历纸面主体（带居中大字倒计时与横折线）
+            ZStack {
+                AppColor.surface
+
+                Rectangle()
+                    .fill(Color.primary.opacity(0.05))
+                    .frame(height: 0.75)
+
+                VStack(spacing: 6) {
+                    Text(L10n.tr(item.title))
+                        .font(.headline.bold())
+                        .foregroundStyle(AppColor.text)
+                        .lineLimit(1)
+
+                    if item.daysUntilNext == 0 {
+                        Text("今天")
+                            .font(.system(size: 42, weight: .heavy, design: .rounded))
+                            .foregroundStyle(accent)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(item.daysUntilNext)")
+                                .font(.system(size: 46, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(AppColor.text)
+                            Text("天后")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppColor.secondaryText)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        Text("第 \(item.nextYearsCount) 年")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(accent.opacity(0.14)))
+                            .foregroundStyle(accent)
+
+                        Text("已走过 \(item.passedDays) 天")
+                            .font(.caption2)
+                            .foregroundStyle(AppColor.secondaryText)
+                    }
+                }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.vertical, 16)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
+                .strokeBorder(accent.opacity(0.24), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 4)
+    }
+
+    private var ringHole: some View {
+        Circle()
+            .fill(Color.white.opacity(0.9))
+            .frame(width: 7, height: 7)
+            .overlay(
+                Circle()
+                    .strokeBorder(Color.black.opacity(0.18), lineWidth: 0.5)
+            )
+    }
+
+    private func syncUnderneathForForward() {
+        guard items.count > 1 else {
+            underneathIndex = 0
+            return
+        }
+        underneathIndex = (safeCurrentIndex + 1) % items.count
+    }
+
+    private func flipForward(playHaptic: Bool = true) {
+        guard items.count > 1, !isFlipping else { return }
+        let nextIndex = (safeCurrentIndex + 1) % items.count
+        underneathIndex = nextIndex
+        isFlipping = true
+        if playHaptic { Haptic.light() }
+
+        withAnimation(.easeInOut(duration: 0.36)) {
+            flipAngle = -96
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.37) {
+            currentIndex = nextIndex
+            flipAngle = 0
+            isFlipping = false
+            syncUnderneathForForward()
+        }
+    }
+
+    private func flipBackward() {
+        guard items.count > 1, !isFlipping else { return }
+        let prevIndex = (safeCurrentIndex - 1 + items.count) % items.count
+        underneathIndex = safeCurrentIndex
+        currentIndex = prevIndex
+        flipAngle = -94
+        isFlipping = true
+        Haptic.light()
+
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
+            flipAngle = 0
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.44) {
+            isFlipping = false
+            syncUnderneathForForward()
         }
     }
 }

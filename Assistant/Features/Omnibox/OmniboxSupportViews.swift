@@ -4,89 +4,87 @@ import SwiftUI
 // MARK: - 收集箱列表（memo.inbox 落地的备忘内容）
 
 struct OmniboxMemoListView: View {
-    struct MemoLine: Identifiable {
-        let id = UUID()
-        let dateText: String?
-        let text: String
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \InboxMemoRecord.createdAt, order: .reverse)
+    private var allMemos: [InboxMemoRecord]
+    @State private var showArchived = false
+
+    private var visibleMemos: [InboxMemoRecord] {
+        allMemos.filter { showArchived ? $0.isArchived : !$0.isArchived }
     }
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var memos: [MemoLine] = []
-    @State private var loaded = false
+    private var archivedCount: Int {
+        allMemos.filter(\.isArchived).count
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if memos.isEmpty {
+                if visibleMemos.isEmpty {
                     ContentUnavailableView(
-                        L10n.tr("收集箱是空的"),
-                        systemImage: "tray",
-                        description: Text(L10n.tr("投喂口无法归类的随手内容都会先落在这里"))
+                        L10n.tr(showArchived ? "没有已归档的收集箱备忘" : "收集箱是空的"),
+                        systemImage: showArchived ? "archivebox" : "tray",
+                        description: Text(L10n.tr(showArchived ? "归档后的随手备忘会暂存在这里" : "投喂口无法归类的随手内容都会先落在这里"))
                     )
                 } else {
                     List {
-                        ForEach(memos) { memo in
+                        ForEach(visibleMemos) { memo in
                             VStack(alignment: .leading, spacing: 3) {
-                                if let dateText = memo.dateText {
-                                    Text(dateText)
+                                HStack(spacing: 6) {
+                                    Text(memo.createdAt.formatted(date: .abbreviated, time: .shortened))
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
+                                    if memo.distilledAt != nil {
+                                        Text(L10n.tr("已整理"))
+                                            .font(.caption2)
+                                            .foregroundStyle(.purple)
+                                    }
                                 }
-                                Text(memo.text)
+                                Text(memo.content)
                                     .font(.subheadline)
                             }
                             .padding(.vertical, 2)
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                Button {
+                                    memo.isArchived.toggle()
+                                    context.saveReportingFailure { SaveFailureCenter.shared.report($0, action: "更新收集箱状态") }
+                                } label: {
+                                    Label(
+                                        L10n.tr(memo.isArchived ? "恢复" : "归档"),
+                                        systemImage: memo.isArchived ? "tray.and.arrow.up" : "archivebox"
+                                    )
+                                }
+                                .tint(memo.isArchived ? .blue : .orange)
+                            }
                         }
                         .onDelete { offsets in
-                            memos.remove(atOffsets: offsets)
-                            persist()
+                            for index in offsets {
+                                context.delete(visibleMemos[index])
+                            }
+                            context.saveReportingFailure { SaveFailureCenter.shared.report($0, action: "删除收集箱备忘") }
                         }
                     }
                 }
             }
-            .navigationTitle(L10n.tr("收集箱"))
+            .navigationTitle(L10n.tr(showArchived ? "已归档备忘" : "收集箱"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if archivedCount > 0 || showArchived {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button(showArchived ? L10n.tr("收件箱") : "\(L10n.tr("归档"))(\(archivedCount))") {
+                            showArchived.toggle()
+                        }
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(L10n.tr("关闭")) { dismiss() }
                 }
             }
             .onAppear {
-                guard !loaded else { return }
-                loaded = true
-                load()
+                InboxMemoMigrationService.migrateIfNeeded(context: context)
             }
         }
-    }
-
-    /// 文件行格式："[yyyy-MM-dd HH:mm] 内容"（与 OmniboxExecutor 写入格式一致）
-    private func load() {
-        guard let raw = try? String(contentsOf: OmniboxExecutor.memoFileURL, encoding: .utf8) else { return }
-        let lines = raw
-            .components(separatedBy: .newlines)
-            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-            .map { line -> MemoLine in
-                if line.hasPrefix("["), let end = line.firstIndex(of: "]") {
-                    let dateText = String(line[line.index(after: line.startIndex)..<end])
-                    let text = String(line[line.index(after: end)...]).trimmingCharacters(in: .whitespaces)
-                    return MemoLine(dateText: dateText, text: text)
-                }
-                return MemoLine(dateText: nil, text: line)
-            }
-        // 文件按写入顺序（旧→新），展示新→旧
-        memos = lines.reversed()
-    }
-
-    private func persist() {
-        // 展示顺序是新→旧，写回时翻转恢复文件顺序
-        let lines = memos.reversed().map { memo -> String in
-            memo.dateText.map { "[\($0)] \(memo.text)" } ?? memo.text
-        }
-        try? lines.joined(separator: "\n").write(
-            to: OmniboxExecutor.memoFileURL,
-            atomically: true,
-            encoding: .utf8
-        )
     }
 }
 

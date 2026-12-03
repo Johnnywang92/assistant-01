@@ -41,7 +41,7 @@ enum Persistence {
             } catch {
                 // 不删除或覆盖原库。仅用内存容器承载恢复页，禁止进入正常业务界面。
                 storedRecoveryError = Self.diagnose(openError: error)
-                let memSchema = Schema(AssistantSchemaV14.models)
+                let memSchema = Schema(AssistantSchemaV18.models)
                 if let memContainer = try? ModelContainer(for: memSchema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)) {
                     return memContainer
                 }
@@ -54,7 +54,7 @@ enum Persistence {
     /// 旧库（V1）经 lightweight 阶段自动升级到 V2；**任何失败都不动磁盘文件**，
     /// 由调用方走恢复页导出原库。详见 `AssistantMigrationPlan`。
     private static func openStore() throws -> ModelContainer {
-        let schema = Schema(AssistantSchemaV14.models)
+        let schema = Schema(AssistantSchemaV18.models)
         let config = ModelConfiguration(schema: schema)
         #if DEBUG
         Self.assertSchemaCoverage()
@@ -66,7 +66,7 @@ enum Persistence {
 
     /// 单次直达轻量升级路径：仅反射当前最新 Schema 一次，消除多版本 Schema 反射堆叠。
     private static func openStoreAutoMigrate() throws -> ModelContainer {
-        let schema = Schema(AssistantSchemaV14.models)
+        let schema = Schema(AssistantSchemaV18.models)
         let config = ModelConfiguration(schema: schema)
         #if DEBUG
         Self.assertSchemaCoverage()
@@ -97,7 +97,7 @@ enum Persistence {
     /// 删模型会让旧库升级后静默丢表。DEBUG 下断言，发布构建不增开销。
     private static func assertSchemaCoverage() {
         let v1 = Set(AssistantSchemaV1.models.map { String(describing: $0) })
-        let current = Set(AssistantSchemaV14.models.map { String(describing: $0) })
+        let current = Set(AssistantSchemaV18.models.map { String(describing: $0) })
         let missing = v1.subtracting(current)
         assert(missing.isEmpty, "V1 模型从当前版本消失，旧库升级会丢数据：\(missing.sorted())")
     }
@@ -337,6 +337,46 @@ enum AssistantSchemaV14: VersionedSchema {
     }
 }
 
+/// Schema V15：记账记录新增「已报销核销」可选列（`ExpenseRecord.isReimbursedStored: Bool?`）。
+///
+/// **纯加法**：模型清单与 V14 完全一致、不新增 @Model、不加 @Relationship。
+/// 旧库该列为 NULL，等价于 `false`，轻量迁移零风险。
+enum AssistantSchemaV15: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(15, 0, 0) }
+    static var models: [any PersistentModel.Type] {
+        AssistantSchemaV14.models
+    }
+}
+
+/// Schema V16：记账记录新增「不卡日常预算」可选列（`ExpenseRecord.excludesFromBudgetStored: Bool?`）。
+///
+/// **纯加法**：模型清单与 V15 完全一致、不新增 @Model、不加 @Relationship。
+/// 旧库该列为 NULL，等价于 `false`，轻量迁移零风险。
+enum AssistantSchemaV16: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(16, 0, 0) }
+    static var models: [any PersistentModel.Type] {
+        AssistantSchemaV15.models
+    }
+}
+
+/// Schema V17：新增结构化收集箱备忘模型 `InboxMemoRecord`（替代纯文本 `omnibox_memo.txt`，预置 `distilledAt`）。
+/// 纯加法变更，轻量迁移零风险。
+enum AssistantSchemaV17: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(17, 0, 0) }
+    static var models: [any PersistentModel.Type] {
+        AssistantSchemaV16.models + [InboxMemoRecord.self]
+    }
+}
+
+/// Schema V18：新增长期语义记忆模型 `MemoryFact`（含 status / sensitivity / sourceRef / supersededBy），
+/// 并为 `DialogueMessageRecord` 新增可选 `distilledAt: Date?` 列保证蒸馏幂等。纯加法轻量迁移。
+enum AssistantSchemaV18: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(18, 0, 0) }
+    static var models: [any PersistentModel.Type] {
+        AssistantSchemaV17.models + [MemoryFact.self]
+    }
+}
+
 /// 显式版本化迁移计划。**不要再回到「打不开就删库重建」**——
 /// 旧代码首次失败即删 default.store，用户数据直接蒸发；现在失败走恢复页导出原库。
 enum AssistantMigrationPlan: SchemaMigrationPlan {
@@ -346,12 +386,13 @@ enum AssistantMigrationPlan: SchemaMigrationPlan {
             AssistantSchemaV4.self, AssistantSchemaV5.self, AssistantSchemaV6.self,
             AssistantSchemaV7.self, AssistantSchemaV8.self, AssistantSchemaV9.self,
             AssistantSchemaV10.self, AssistantSchemaV11.self, AssistantSchemaV12.self,
-            AssistantSchemaV13.self, AssistantSchemaV14.self
+            AssistantSchemaV13.self, AssistantSchemaV14.self, AssistantSchemaV15.self,
+            AssistantSchemaV16.self, AssistantSchemaV17.self, AssistantSchemaV18.self
         ]
     }
 
     static var stages: [MigrationStage] {
-        // V1→V2→…→V14 全是「加字段（带默认值/可选）+ 加模型」，系统 lightweight 迁移可完成。
+        // V1→V2→…→V18 全是「加字段（带默认值/可选）+ 加模型」，系统 lightweight 迁移可完成。
         // 若未来出现不兼容变更（删字段/改类型），在此插自定义阶段，
         // 并把目标版本的该字段改回可选或提供默认值——不要静默丢数据。
         [
@@ -367,7 +408,11 @@ enum AssistantMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: AssistantSchemaV10.self, toVersion: AssistantSchemaV11.self),
             .lightweight(fromVersion: AssistantSchemaV11.self, toVersion: AssistantSchemaV12.self),
             .lightweight(fromVersion: AssistantSchemaV12.self, toVersion: AssistantSchemaV13.self),
-            .lightweight(fromVersion: AssistantSchemaV13.self, toVersion: AssistantSchemaV14.self)
+            .lightweight(fromVersion: AssistantSchemaV13.self, toVersion: AssistantSchemaV14.self),
+            .lightweight(fromVersion: AssistantSchemaV14.self, toVersion: AssistantSchemaV15.self),
+            .lightweight(fromVersion: AssistantSchemaV15.self, toVersion: AssistantSchemaV16.self),
+            .lightweight(fromVersion: AssistantSchemaV16.self, toVersion: AssistantSchemaV17.self),
+            .lightweight(fromVersion: AssistantSchemaV17.self, toVersion: AssistantSchemaV18.self)
         ]
     }
 }

@@ -46,19 +46,23 @@ final class DialogueMessageRecord {
     var text: String
     var timestamp: Date
     var sessionID: UUID?
+    /// 记忆蒸馏完成时间戳（SchemaV18 纯加法可选列）：保证蒸馏幂等，且清理过期对话前必须先成功蒸馏
+    var distilledAt: Date?
 
     init(
         id: UUID = UUID(),
         role: String,
         text: String,
         timestamp: Date = .now,
-        sessionID: UUID? = nil
+        sessionID: UUID? = nil,
+        distilledAt: Date? = nil
     ) {
         self.id = id
         self.roleRaw = role
         self.text = text
         self.timestamp = timestamp
         self.sessionID = sessionID
+        self.distilledAt = distilledAt
     }
 
     var isUser: Bool {

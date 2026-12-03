@@ -103,6 +103,7 @@ EXEMPT = {
     # --- 跨进程桥接缓存（App Group，不是用户偏好）---
     "widget_shared_snapshot_v1": "小组件共享快照",
     "widget_pending_commands_v1": "小组件待处理指令队列",
+    "widget_anniversary_page_index_v1": "纪念日小组件当前翻页索引（跨进程临时状态）",
     "watch_local_base_snapshot_v1": "Apple Watch 本地基准快照缓存，由 iPhone 实时同步覆盖",
     "watch_pending_envelopes_v1": "Apple Watch 本地待确认指令队列，属跨设备桥接状态",
     # --- 行为学习历史：SettingsValue 没有字典类型，丢了只退回默认排序 ---
