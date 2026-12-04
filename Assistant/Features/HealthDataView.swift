@@ -578,12 +578,18 @@ struct HealthDataView: View {
             VStack(spacing: 2) {
                 Text(SleepNightNormalizer.hourMinute(offset: plan.displayBedtimeOffset))
                     .font(.system(size: 34, weight: .bold, design: .rounded))
+                    // 右侧正文很长，HStack 会挤压左侧固定宽度块，把 "02:30" 截成 "02:…"。
+                    // 布局优先级 + 缩放兜底保证五个字符（HH:mm）永远完整可见。
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(plan.outcome == .skipped ? AppColor.secondaryText : AppColor.feature)
                 Text(plan.outcome == .skipped ? "你的作息时刻" : "建议就寝")
                     .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
                     .foregroundStyle(AppColor.secondaryText)
             }
-            .frame(width: 96, height: 60)
+            .frame(width: 104, height: 60)
+            .layoutPriority(1)
             .background(AppColor.softFill(plan.outcome == .skipped ? AppColor.secondaryText : AppColor.feature,
                                           opacity: 0.08),
                         in: RoundedRectangle(cornerRadius: AppRadius.card))
