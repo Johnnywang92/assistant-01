@@ -53,18 +53,44 @@ struct HomeStatusBanner: View {
 
     var body: some View {
         HStack(spacing: AppSpacing.sm) {
-            Image(systemName: iconName)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
+            // 队头横幅必须是**真按钮**：旧实现只渲染图标 + 文案，
+            // action / dismiss 两个闭包在队头完全没被绑定，
+            // 而队列里只有一条时「更多 · N」入口又不显示（N = 命中数 − 1 = 0），
+            // 于是这条横幅既点不动也关不掉，只能一直挂着。
+            Button(action: item.action) {
+                HStack(spacing: AppSpacing.sm) {
+                    Image(systemName: iconName)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .accessibilityHidden(true)
 
-            Text(item.title)
-                .font(HomeTypography.font(.body, weight: .medium))
-                .foregroundStyle(HomeColor.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                    Text(item.title)
+                        .font(HomeTypography.font(.body, weight: .medium))
+                        .foregroundStyle(HomeColor.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
 
-            Spacer(minLength: 4)
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(item.actionLabel)：\(item.title)")
+            .accessibilityHint(item.detail)
+            .accessibilityAddTraits(.isButton)
+
+            if let dismissAction = item.dismiss {
+                Button(action: dismissAction) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(HomeColor.tertiaryText)
+                        // 横向 44pt 点击区；纵向受 34pt 横幅高度限制（与「更多」同规格）。
+                        .frame(minWidth: 44, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .iconButton("不再提醒：\(item.title)", hint: "关闭这条提示，不再在首页显示")
+            }
 
             if moreCount > 0 {
                 Button(action: onMore) {
@@ -83,7 +109,9 @@ struct HomeStatusBanner: View {
         .frame(height: 34)
         .background(surface)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.homeBlock))
-        .accessibilityElement(children: .combine)
+        // 用 .contain 而不是 .combine：combine 会把整条横幅并成一个无障碍元素，
+        // 里面的「不再提醒 / 更多」两个按钮就都点不到了。
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -202,6 +230,9 @@ struct HomeMoreBannersView: View {
                                     if let dismissAction = item.dismiss {
                                         Button("不再提醒") {
                                             dismissAction()
+                                            // items 是进页时的快照，不关页的话
+                                            // 这条已经消失的横幅会继续留在列表里。
+                                            dismiss()
                                         }
                                         .buttonStyle(.borderless)
                                         .font(HomeTypography.font(.auxiliary))

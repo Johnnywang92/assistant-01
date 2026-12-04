@@ -46,6 +46,8 @@ struct AddTodoSheet: View {
     @State private var selectedMonthDays: Set<Int> = []
     @State private var hasRecurrenceEnd: Bool = false
     @State private var recurrenceEndDate: Date
+    /// 当日占用缓冲：前后各多少分钟。默认 30，可拉长 / 缩短 / 设 0（不占用）。
+    @State private var occupancyBufferMinutes: Int = TodoOccupancy.defaultBufferMinutes
 
     // 图片/预约截图识别状态
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
@@ -190,7 +192,8 @@ struct AddTodoSheet: View {
                 weekdays: Array(selectedWeekdays),
                 monthDays: Array(selectedMonthDays),
                 endAt: hasRecurrenceEnd && recurrenceRule != .none ? recurrenceEndDate : nil
-            )
+            ),
+            occupancyBufferMinutes: occupancyBufferMinutes
         )
     }
 
@@ -1080,6 +1083,14 @@ struct AddTodoSheet: View {
                             }
                             if remindBeforeMinutes == -1 {
                                 Stepper("提前 \(customRemindBeforeMinutes) 分钟", value: $customRemindBeforeMinutes, in: 1...10080, step: 5)
+                            }
+
+                            // 全天事项不占时间（与系统日历全天日程同口径），所以不展示这一行
+                            if !isAllDay {
+                                TodoOccupancyBufferRow(
+                                    bufferMinutes: $occupancyBufferMinutes,
+                                    schedule: currentSchedule
+                                )
                             }
 
                             if recognizedTravelPickup == nil && TravelTicketReminderManager.shouldSuggestCrossCityTickets(

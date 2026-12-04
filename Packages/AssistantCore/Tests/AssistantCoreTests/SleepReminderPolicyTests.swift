@@ -94,4 +94,47 @@ final class SleepReminderPolicyTests: XCTestCase {
         let action = SleepReminderPolicy.action(plan: plan, alreadyReminded: false, notificationAuthorized: false)
         XCTAssertEqual(action, .none(.permissionDenied))
     }
+
+    // MARK: - 用户显式「今晚不提醒」（2026-12-04 反馈：按钮不起作用 / 没反馈）
+
+    /// 点了「今晚不提醒」后，即使计划完全可提醒、本夜也没提醒过，也不得注册通知。
+    func testUserSkippedSuppressesSchedulableNight() {
+        let plan = scheduledPlan()
+        XCTAssertEqual(plan.outcome, .scheduled)
+        let action = SleepReminderPolicy.action(
+            plan: plan, alreadyReminded: false, notificationAuthorized: true, userSkipped: true
+        )
+        XCTAssertEqual(action, .none(.userSkipped))
+    }
+
+    /// 跳过原因必须**可区分**于 alreadyReminded：
+    /// 调用方靠它决定「恢复提醒」时是否要清 lastRemindedNightKey。
+    func testUserSkippedReasonIsDistinctFromAlreadyReminded() {
+        let plan = scheduledPlan()
+        let skipped = SleepReminderPolicy.action(
+            plan: plan, alreadyReminded: true, notificationAuthorized: true, userSkipped: true
+        )
+        XCTAssertEqual(skipped, .none(.userSkipped))
+        XCTAssertNotEqual(skipped, .none(.alreadyReminded))
+    }
+
+    /// 默认参数必须保持既有行为：不传 userSkipped 时与改动前逐字一致。
+    func testDefaultUserSkippedKeepsLegacyBehavior() {
+        let plan = scheduledPlan()
+        XCTAssertEqual(
+            SleepReminderPolicy.action(plan: plan, alreadyReminded: false, notificationAuthorized: true),
+            SleepReminderPolicy.action(plan: plan, alreadyReminded: false, notificationAuthorized: true, userSkipped: false)
+        )
+    }
+
+    /// 撤销跳过（userSkipped=false）后必须真的能恢复注册。
+    func testResumeAfterSkipSchedulesAgain() {
+        let plan = scheduledPlan()
+        let resumed = SleepReminderPolicy.action(
+            plan: plan, alreadyReminded: false, notificationAuthorized: true, userSkipped: false
+        )
+        guard case .schedule = resumed else {
+            return XCTFail("撤销跳过后应重新注册通知，实得 \(resumed)")
+        }
+    }
 }

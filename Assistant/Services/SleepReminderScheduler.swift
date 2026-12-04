@@ -31,6 +31,11 @@ final class SleepReminderScheduler: ObservableObject {
     @Published private(set) var lastNightSleepOnset: Date?
     /// 最近一次记录到的总睡眠时长（小时）
     @Published private(set) var lastNightTotalSleepHours: Double?
+    /// 用户是否主动点了「今晚不提醒」（只作用于本夜，跨夜自动失效）
+    @Published private(set) var isTonightSkipped = false
+    /// 是否已经完整跑过一次巡检。用来区分「还在算」与「算不出结果」——
+    /// 两者都表现为 `tonightPlan == nil`，但 UI 文案与出口完全不同。
+    @Published private(set) var hasAttemptedSync = false
 
     // MARK: 持久化设置
 
@@ -41,6 +46,7 @@ final class SleepReminderScheduler: ObservableObject {
         static let windDown = "sleepReminder.windDownMinutes"
         static let goal = "sleepReminder.sleepGoalMinutes"
         static let lastRemindedNight = "sleepReminder.lastRemindedNightKey"
+        static let skippedNight = "sleepReminder.skippedNightKey"
     }
 
     /// 28 夜样本缓存有效期（秒）：睡眠债这类修正项以夜为单位变化，10 分钟足够新鲜。
@@ -186,6 +192,7 @@ final class SleepReminderScheduler: ObservableObject {
     func syncSleepReminders() async {
         guard isEnabled, HealthKitService.isAvailable else {
             tonightPlan = nil
+            hasAttemptedSync = true
             return
         }
 
@@ -206,6 +213,10 @@ final class SleepReminderScheduler: ObservableObject {
         // 关键修复：白天使用 upcomingNightKey 锁定今日即将到来的夜晚，避免清晨命中已过期的昨夜。
         // 先算出来再取样本，样本缓存按「夜归属日 + 有效期」命中。
         let tonightKey = SleepNightNormalizer.upcomingNightKey(for: now, calendar: calendar)
+        // 「今晚不提醒」是**按夜归属日**记录的：跨过 05:00 换夜后自动失效，
+        // 不需要任何清理逻辑，也不会误伤明晚。
+        let skippedKey = skippedNightKey
+        isTonightSkipped = skippedKey.map { calendar.isDate($0, inSameDayAs: tonightKey) } ?? false
         let samples = await sleepSamples(nightKey: tonightKey, now: now, calendar: calendar)
         let userDesiredOffset = desiredBedtimeHHmm.flatMap { SleepNightNormalizer.offset(hourMinute: $0) }
 
@@ -254,11 +265,14 @@ final class SleepReminderScheduler: ObservableObject {
             if isDelivered {
                 lastRemindedNightKey = plan.nightKey
             }
+            // 只对「本夜」生效；未来 2 夜的兜底注册不受用户跳过影响
+            let userSkipped = dayOffset == 0 && isTonightSkipped
 
             let action = SleepReminderPolicy.action(
                 plan: plan,
                 alreadyReminded: alreadyReminded,
-                notificationAuthorized: authorized
+                notificationAuthorized: authorized,
+                userSkipped: userSkipped
             )
 
             switch action {
@@ -268,7 +282,7 @@ final class SleepReminderScheduler: ObservableObject {
                 // 前台临场时段：只亮卡片，不发通知；清掉可能存在的旧注册
                 center.removePendingNotificationRequests(withIdentifiers: [id])
             case .none:
-                // 已提醒过 / 计划跳过 / 权限拒绝：一律清掉本夜注册，杜绝补发
+                // 已提醒过 / 计划跳过 / 权限拒绝 / 用户跳过：一律清掉本夜注册，杜绝补发
                 center.removePendingNotificationRequests(withIdentifiers: [id])
             }
             if dayOffset == 0 {
@@ -276,6 +290,41 @@ final class SleepReminderScheduler: ObservableObject {
             }
         }
         tonightPlan = tonight
+        hasAttemptedSync = true
+    }
+
+    // MARK: - 用户显式操作：「今晚不提醒」
+
+    /// 今晚不再提醒：撤掉本夜已注册的通知，并让卡片立刻反馈。
+    ///
+    /// 只写 `skippedNightKey`，**不写** `lastRemindedNightKey`——
+    /// 后者代表「已经真的提醒过」，写进去会让「恢复提醒」永远失效。
+    func skipTonight() async {
+        let calendar = Calendar.current
+        let key = SleepNightNormalizer.upcomingNightKey(for: .now, calendar: calendar)
+        skippedNightKey = key
+        isTonightSkipped = true
+        // 立刻撤掉本夜注册（不等下一次巡检），避免用户点了还收到提醒
+        let id = SleepReminderPlanner.notificationID(nightKey: key, calendar: calendar)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+        await syncSleepReminders()
+    }
+
+    /// 撤销「今晚不提醒」：恢复本夜提醒（若计划仍可提醒）。
+    func resumeTonight() async {
+        skippedNightKey = nil
+        isTonightSkipped = false
+        await syncSleepReminders()
+    }
+
+    /// 让 28 夜样本缓存失效（HealthKit 授权状态变化后调用）。
+    /// 不加这个出口的话，授权刚通过后的 10 分钟内仍会沿用「空样本」，
+    /// 卡片会一直停在默认 23:00。
+    func invalidateSleepSampleCache() {
+        hasFetchedSleepSamples = false
+        cachedSamplesAt = nil
+        cachedSamplesNightKey = nil
+        cachedSleepSamples = []
     }
 
     // MARK: 私有
@@ -432,6 +481,17 @@ final class SleepReminderScheduler: ObservableObject {
         }
         set {
             UserDefaults.standard.set(newValue?.timeIntervalSince1970, forKey: Keys.lastRemindedNight)
+        }
+    }
+
+    /// 用户主动跳过的夜归属日。nil = 未跳过。
+    private var skippedNightKey: Date? {
+        get {
+            guard let ts = UserDefaults.standard.object(forKey: Keys.skippedNight) as? Double else { return nil }
+            return Date(timeIntervalSince1970: ts)
+        }
+        set {
+            UserDefaults.standard.set(newValue?.timeIntervalSince1970, forKey: Keys.skippedNight)
         }
     }
 

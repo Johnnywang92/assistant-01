@@ -60,6 +60,8 @@ struct EditTodoSheet: View {
     @State private var selectedMonthDays: Set<Int> = []
     @State private var hasRecurrenceEnd: Bool = false
     @State private var recurrenceEndDate: Date = .now
+    /// 当日占用缓冲：前后各多少分钟。nil（存量数据）回填为默认 30。
+    @State private var occupancyBufferMinutes: Int
 
     init(item: TodoItem, onEnterReorder: (() -> Void)? = nil) {
         self.item = item
@@ -82,6 +84,8 @@ struct EditTodoSheet: View {
         self._hasRecurrenceEnd = State(initialValue: initialSchedule.recurrence.endAt != nil)
         self._recurrenceEndDate = State(initialValue: initialSchedule.recurrence.endAt
                                         ?? (Calendar.current.date(byAdding: .month, value: 3, to: .now) ?? .now))
+        // 存量数据没有这个字段 → 走 Core 默认 30；用户显式设过 0 必须原样回填
+        self._occupancyBufferMinutes = State(initialValue: initialSchedule.effectiveOccupancyBufferMinutes)
         self._remindBeforeMinutes = State(initialValue: [0, 5, 60, 1440].contains(item.remindBeforeMinutes) ? item.remindBeforeMinutes : -1)
         self._customRemindBeforeMinutes = State(initialValue: max(1, item.remindBeforeMinutes))
         let rule = item.recurrenceRule
@@ -137,7 +141,8 @@ struct EditTodoSheet: View {
                 weekdays: Array(selectedWeekdays),
                 monthDays: Array(selectedMonthDays),
                 endAt: hasRecurrenceEnd && recurrenceRule != .none ? recurrenceEndDate : nil
-            )
+            ),
+            occupancyBufferMinutes: occupancyBufferMinutes
         )
     }
 
@@ -535,6 +540,14 @@ struct EditTodoSheet: View {
                         }
                         if remindBeforeMinutes == -1 {
                             Stepper("提前 \(customRemindBeforeMinutes) 分钟", value: $customRemindBeforeMinutes, in: 1...10080, step: 5)
+                        }
+
+                        // 全天事项不占时间（与系统日历全天日程同口径），所以不展示这一行
+                        if !isAllDay {
+                            TodoOccupancyBufferRow(
+                                bufferMinutes: $occupancyBufferMinutes,
+                                schedule: currentSchedule
+                            )
                         }
 
                         Toggle("写入系统日历", isOn: $syncToCalendar)

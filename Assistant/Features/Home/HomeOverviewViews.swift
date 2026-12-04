@@ -14,6 +14,8 @@ struct HomeOverviewCard: View {
     var onRingTap: () -> Void = {}
 
     private var freeText: String {
+        // 日历读不到时，窗口里「没有占用」只是没读到，不能写「全天空闲」或一个编出来的时长。
+        if !snapshot.isFreeTimeKnown { return "未连日历" }
         if snapshot.isAllDayFree { return "全天空闲" }
         let hours = snapshot.freeMinutes / 60
         let minutes = snapshot.freeMinutes % 60
@@ -119,6 +121,11 @@ struct ProgressRing: View {
 }
 
 // MARK: - 今日节奏卡
+//
+// **只在 `snapshot.rhythmState == .shaped` 时渲染**，空态由调用方整张不渲染。
+// 旧实现无条件渲染：窗口里一个占用都没有时，时间带是一根纯灰条、
+// 文案写「全天空闲」，而且和上一张「今日概览」的「剩余空闲」是同一个数字——
+// 一张零信息量的卡占掉 100pt。判定规则在 Core 的 `HomeRhythmState`。
 
 struct HomeRhythmCard: View {
     let snapshot: HomeSnapshot
@@ -126,7 +133,6 @@ struct HomeRhythmCard: View {
     var fontScale: CGFloat = 1
 
     private var legend: String {
-        if snapshot.isAllDayFree { return "全天空闲" }
         let hours = snapshot.freeMinutes / 60
         let minutes = snapshot.freeMinutes % 60
         return hours > 0 ? "剩余空闲 \(hours) 小时 \(minutes) 分钟" : "剩余空闲 \(minutes) 分钟"
@@ -144,7 +150,7 @@ struct HomeRhythmCard: View {
                     .foregroundStyle(HomeColor.tertiaryText)
             }
 
-            RhythmTimelineBar(segments: snapshot.segments)
+            RhythmTimelineBar(segments: snapshot.segments, nowFraction: snapshot.nowFraction)
 
             Text(legend)
                 .font(HomeTypography.font(.body, scale: fontScale))
@@ -160,6 +166,8 @@ struct HomeRhythmCard: View {
 /// 时间带：色块宽度按当日窗口比例算，**禁止硬编码像素**。
 struct RhythmTimelineBar: View {
     let segments: [HomeTimelineSlice]
+    /// 「现在」在窗口中的位置（0...1）。没有这条标记，用户看不出这根色带对应此刻的哪里。
+    var nowFraction: Double = 0
 
     private func color(for segment: HomeTimelineSegment) -> Color {
         switch segment {
@@ -171,14 +179,22 @@ struct RhythmTimelineBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
-                ForEach(segments.indices, id: \.self) { index in
-                    Rectangle()
-                        .fill(color(for: segments[index].segment))
-                        .frame(width: geo.size.width * segments[index].weight)
+            ZStack(alignment: .leading) {
+                HStack(spacing: 0) {
+                    ForEach(segments.indices, id: \.self) { index in
+                        Rectangle()
+                            .fill(color(for: segments[index].segment))
+                            .frame(width: geo.size.width * segments[index].weight)
+                    }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: AppRadius.homeBlock))
+
+                Rectangle()
+                    .fill(HomeColor.text)
+                    .frame(width: 2, height: geo.size.height)
+                    .offset(x: max(0, min(geo.size.width - 2, geo.size.width * nowFraction - 1)))
+                    .accessibilityHidden(true)
             }
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.homeBlock))
         }
         .frame(height: 28)
         .accessibilityElement(children: .ignore)

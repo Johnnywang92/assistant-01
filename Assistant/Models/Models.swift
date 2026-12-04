@@ -602,3 +602,26 @@ final class DataUsageRecord {
         self.recordedAt = recordedAt
     }
 }
+
+// MARK: - 当日占用（同源入口）
+
+extension TodoItem {
+    /// 落在指定日内的待办日程，供 `HomeScheduleFact.make` 计算当日占用。
+    ///
+    /// 先用 `dueAt` 做粗筛（不解码 JSON），只有真正相关的几条才解码 `scheduleRaw`，
+    /// 避免首页 / 小组件 / 时间轴每帧为全量待办解析 JSON。
+    /// 粗筛放宽一天：时间段可能起于昨天、止于今天；真正的窗口裁剪由
+    /// Core `DayScheduleCalculator` 负责，这里不自己算边界。
+    static func occupancySchedules(
+        in items: [TodoItem],
+        dayStart: Date,
+        dayEnd: Date,
+        calendar: Calendar = .current
+    ) -> [TodoSchedule] {
+        let coarseStart = calendar.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart
+        return items.compactMap { item in
+            guard let due = item.dueAt, due > coarseStart, due < dayEnd else { return nil }
+            return item.schedule
+        }
+    }
+}

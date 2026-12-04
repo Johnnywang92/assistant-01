@@ -65,6 +65,10 @@ struct DayTimelineView: View {
             hasher.combine(item.id.uuidString)
             hasher.combine(item.title)
             hasher.combine(item.dueAt?.timeIntervalSinceReferenceDate ?? -1)
+            // 占用缓冲存在 scheduleRaw 里：用户改了「前后各几分钟」必须让缓存失效，
+            // 否则空闲时段会停在旧值上。
+            hasher.combine(item.scheduleRaw ?? "")
+            hasher.combine(item.status == .done)
         }
         for habit in habits {
             hasher.combine(habit.id.uuidString)
@@ -269,10 +273,18 @@ struct DayTimelineView: View {
         // 起点对齐 now、>= 30 分钟阈值全部在 DayScheduleCalculator 里定死，
         // 避免两处各算一套「剩余空闲」。
         let anchorEnd = max(offDate, wakeDate.addingTimeInterval(3600))
-        let schedule = HomeScheduleFact(
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? anchorEnd
+        let schedule = HomeScheduleFact.make(
             windowStart: wakeDate,
             windowEnd: anchorEnd,
-            busy: todayEvents.map { HomeBusyInterval(start: $0.startDate, end: $0.endDate) },
+            calendarBusy: todayEvents.map { HomeBusyInterval(start: $0.startDate, end: $0.endDate) },
+            // 与首页/小组件同一份占用规则：定时待办默认前后各 30 分钟，可逐条调整
+            todoSchedules: TodoItem.occupancySchedules(
+                in: todayTimedTodos.filter { $0.status != .done },
+                dayStart: dayStart,
+                dayEnd: dayEnd,
+                calendar: calendar
+            ),
             reminders: todayTimedTodos.compactMap(\.dueAt)
         )
         let plan = DayScheduleCalculator.make(

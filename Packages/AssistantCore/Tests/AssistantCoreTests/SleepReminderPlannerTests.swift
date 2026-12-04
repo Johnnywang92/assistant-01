@@ -175,13 +175,47 @@ final class SleepReminderPlannerTests: XCTestCase {
         XCTAssertTrue(p.reasons.contains(.clampedByRange))
     }
 
-    func testHabitOutOfRangeIsSkippedNotRewritten() {
-        // 夜班族习惯 02:30(870)：即使期望 23:00 能把混合锚点拉回区间内，
-        // 也不允许悄悄改成「与习惯无关的时刻」——直接跳过并说明
+    func testHabitOutOfRangeIsKeptNotSkipped() {
+        // 夜班族习惯 02:30(870)：**不跳过**（2026-12-04 用户要求），也不允许被
+        // 「期望 ±60」或 [21:30,01:30] 静默改写成另一个时刻——按真实作息提醒。
         let p = plan(samples: habitSamples(onset: 870), desired: 660)
-        XCTAssertEqual(p.outcome, .skipped)
-        XCTAssertNil(p.bedtimeOffset)
-        XCTAssertTrue(p.reasons.contains(.outOfRange(baselineOffset: 870)))
+        XCTAssertEqual(p.outcome, .scheduled)
+        XCTAssertEqual(p.bedtimeOffset, 870)          // 02:30，不被期望 23:00 拉回
+        XCTAssertEqual(p.fireOffset, 840)             // 02:00
+        XCTAssertTrue(p.reasons.contains(.outOfRangeKept(baselineOffset: 870)))
+        XCTAssertFalse(p.reasons.contains(.clampedByDesired))
+        XCTAssertFalse(p.reasons.contains(.clampedByRange))
+        XCTAssertTrue(p.isOutsideConventionalRange)
+        XCTAssertFalse(p.isOutOfRange)
+    }
+
+    /// 越界时提醒时刻必须真的落在墙上时钟的次日凌晨，而不是被夹回 01:30 以内。
+    func testOutOfRangeKeepsRealWallClockTime() throws {
+        let p = plan(samples: habitSamples(onset: 870))
+        let bedtime = try XCTUnwrap(p.bedtime)
+        XCTAssertEqual(utcCalendar.component(.day, from: bedtime), 29)
+        XCTAssertEqual(utcCalendar.component(.hour, from: bedtime), 2)
+        XCTAssertEqual(utcCalendar.component(.minute, from: bedtime), 30)
+    }
+
+    /// 早于 21:30 的作息（如 20:00）同样不跳过、不被夹回 21:30。
+    /// now 取下午 15:00 —— 用默认的 20:00 会因「已过就寝点」而 skipped，那是另一条规则。
+    func testEarlyHabitOutOfRangeIsKeptNotSkipped() {
+        let p = plan(samples: habitSamples(onset: 480), // 20:00
+                     now: utcCalendar.date(byAdding: .hour, value: 15, to: day)!)
+        XCTAssertEqual(p.outcome, .scheduled)
+        XCTAssertEqual(p.bedtimeOffset, 480)
+        XCTAssertTrue(p.reasons.contains(.outOfRangeKept(baselineOffset: 480)))
+        XCTAssertFalse(p.reasons.contains(.clampedByRange))
+    }
+
+    /// 白班极端作息（上午 09:00 入睡 = offset 1260）也必须能算出有效时刻，不跳过。
+    func testDaytimeSleeperStillGetsAPlan() {
+        let p = plan(samples: habitSamples(onset: 1260)) // 次日 09:00
+        XCTAssertEqual(p.outcome, .scheduled)
+        XCTAssertEqual(p.bedtimeOffset, 1260)
+        XCTAssertEqual(p.fireOffset, 1230) // 08:30
+        XCTAssertNotNil(p.fireAt)
     }
 
     // MARK: - 迟到策略（审查 #1/A）
@@ -283,8 +317,10 @@ final class SleepReminderPlannerTests: XCTestCase {
     }
 
     func testCopyOutOfRangeAndDeniedTexts() {
+        // 越界不再跳过：文案要说明「仍按实际作息提醒」，而不是「超出提醒范围，今晚不安排」
         let p = plan(samples: habitSamples(onset: 870), desired: 660)
-        XCTAssertTrue(SleepPlanCopy.body(for: p).contains("超出提醒范围"))
+        XCTAssertEqual(p.outcome, .scheduled)
+        XCTAssertTrue(SleepPlanCopy.body(for: p).contains("仍按实际作息提醒"))
         XCTAssertTrue(SleepPlanCopy.notificationDeniedText().contains("系统设置"))
     }
 
@@ -432,8 +468,7 @@ final class SleepReminderPlannerTests: XCTestCase {
         XCTAssertTrue(lines.contains(where: { $0.contains("睡前药物提醒") && $0.contains("褪黑素") }))
     }
 
-    func testUpcomingNightKeyCalculation() {
-        // 白天 09:00 -> 归属今日
+    func testUpcomingNightKeyCalculation() {        // 白天 09:00 -> 归属今日
         let morning = utcCalendar.date(bySettingHour: 9, minute: 0, second: 0, of: day)!
         let morningKey = SleepNightNormalizer.upcomingNightKey(for: morning, calendar: utcCalendar)
         XCTAssertEqual(morningKey, utcCalendar.startOfDay(for: day))
@@ -453,5 +488,38 @@ final class SleepReminderPlannerTests: XCTestCase {
         let earlyDawn = utcCalendar.date(bySettingHour: 4, minute: 0, second: 0, of: day)!
         let dawnKey = SleepNightNormalizer.upcomingNightKey(for: earlyDawn, calendar: utcCalendar)
         XCTAssertEqual(dawnKey, utcCalendar.startOfDay(for: day))
+    }
+
+    // MARK: - 卡片时刻永不缺席（2026-12-04 反馈：今晚睡眠卡经常没有时间）
+
+    /// 越界不再跳过，但卡片时刻来源仍必须唯一：与 `bedtimeOffset` 一致。
+    func testDisplayBedtimeOffsetFallsBackToBaselineWhenOutOfRange() {
+        let p = plan(samples: habitSamples(onset: 870), desired: 660) // 习惯 02:30 越界
+        // 越界不再跳过，`bedtimeOffset` 有真实值；`displayBedtimeOffset` 仍必须等于它
+        XCTAssertNotEqual(p.outcome, .skipped)
+        XCTAssertEqual(p.displayBedtimeOffset, p.bedtimeOffset)
+        XCTAssertEqual(SleepNightNormalizer.hourMinute(offset: p.displayBedtimeOffset), "02:30")
+        XCTAssertFalse(p.isOutOfRange)
+        XCTAssertTrue(p.isOutsideConventionalRange)
+    }
+
+    /// 已过就寝时间时 `bedtimeOffset` 仍在，`displayBedtimeOffset` 必须等于它。
+    func testDisplayBedtimeOffsetKeepsRealBedtimeWhenPastBedtime() {
+        let p = plan(samples: habitSamples(onset: 705),
+                     now: utcCalendar.date(byAdding: .minute, value: 23 * 60 + 55, to: day)!)
+        XCTAssertEqual(p.outcome, .skipped)
+        XCTAssertEqual(p.displayBedtimeOffset, 705)
+        XCTAssertEqual(SleepNightNormalizer.hourMinute(offset: p.displayBedtimeOffset), "23:45")
+        XCTAssertTrue(p.isPastBedtime)
+        XCTAssertFalse(p.isOutOfRange)
+    }
+
+    /// 正常计划下 `displayBedtimeOffset` 与 `bedtimeOffset` 一致（不改变既有语义）。
+    func testDisplayBedtimeOffsetEqualsBedtimeOffsetWhenScheduled() {
+        let p = plan(samples: habitSamples(onset: 735))
+        XCTAssertEqual(p.outcome, .scheduled)
+        XCTAssertEqual(p.displayBedtimeOffset, p.bedtimeOffset)
+        XCTAssertFalse(p.isOutOfRange)
+        XCTAssertFalse(p.isPastBedtime)
     }
 }

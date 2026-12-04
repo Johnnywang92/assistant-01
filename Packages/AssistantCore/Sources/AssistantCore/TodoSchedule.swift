@@ -86,6 +86,10 @@ public struct TodoSchedule: Codable, Hashable, Sendable {
     /// 用户改期或逾期分流时冻结为改期前的 `endAt`，保证「每周一 / 双周 / 每月几号」
     /// 的相位不随「今天做」「跳过这一期」漂移。可选字段，旧 JSON 解码自动为 nil。
     public var anchorAt: Date?
+    /// 该事项在当日节奏 / 时间轴里**额外占用**的缓冲分钟数（前后各这么多）。
+    /// nil = 未设置，走 `TodoOccupancy.defaultBufferMinutes`（30 分钟）；
+    /// 0 = 完全不占用时间。可选字段，旧 JSON 解码自动为 nil，**不升 Schema**。
+    public var occupancyBufferMinutes: Int?
 
     public init(
         mode: TodoTimeMode = .point,
@@ -93,7 +97,8 @@ public struct TodoSchedule: Codable, Hashable, Sendable {
         endAt: Date = .now,
         isAllDay: Bool = false,
         recurrence: TodoRecurrenceConfig = .none,
-        anchorAt: Date? = nil
+        anchorAt: Date? = nil,
+        occupancyBufferMinutes: Int? = nil
     ) {
         self.mode = mode
         self.startAt = startAt
@@ -101,6 +106,7 @@ public struct TodoSchedule: Codable, Hashable, Sendable {
         self.isAllDay = isAllDay
         self.recurrence = recurrence
         self.anchorAt = anchorAt
+        self.occupancyBufferMinutes = occupancyBufferMinutes
     }
 
     /// 历史「截止时间」的等价物，也是通知与排序的唯一时间锚点。
@@ -110,6 +116,11 @@ public struct TodoSchedule: Codable, Hashable, Sendable {
 
     public var effectiveStartAt: Date? {
         mode == .range ? startAt : nil
+    }
+
+    /// 实际生效的占用缓冲（nil 走默认 30，0 = 不占用）。表单与规则共用这一处口径。
+    public var effectiveOccupancyBufferMinutes: Int {
+        TodoOccupancy.bufferMinutes(occupancyBufferMinutes)
     }
 
     /// 时间段必须起在前、止在后；无时间形态时不做要求。
@@ -151,6 +162,12 @@ public struct TodoSchedule: Codable, Hashable, Sendable {
         }
         if result.mode == .range, result.startAt >= result.endAt {
             result.startAt = result.endAt.addingTimeInterval(-3600)
+        }
+        // 缓冲夹到合法域：负数会被当成「往前占用」，超大值会把整天吞掉。
+        // nil 保持 nil（= 用默认值），不能在这里变成 30，否则用户设的「不占用」与
+        // 「没设过」就再也分不开了。
+        if let buffer = result.occupancyBufferMinutes {
+            result.occupancyBufferMinutes = TodoOccupancy.bufferMinutes(buffer)
         }
         return result
     }

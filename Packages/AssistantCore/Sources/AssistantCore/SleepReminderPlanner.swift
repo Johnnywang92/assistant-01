@@ -8,7 +8,8 @@ public enum SleepPlanOutcome: String, Equatable, Sendable {
     case scheduled
     /// T_fire ≤ now < T_bed：直接在「今晚睡眠」卡展示，**不发通知**（发了也是前台静默，还可能重复）
     case immediate
-    /// 已过就寝点 / 基准越界：当晚不再安排提醒
+    /// 已过就寝点 / 时刻无法换算成日期：当晚不再安排提醒
+    /// （**基准越界不再跳过**——2026-12-04 起按真实作息继续算，见 `.outOfRangeKept`）
     case skipped
 }
 
@@ -145,7 +146,10 @@ public enum SleepPlanReason: Equatable, Sendable {
     case clampedByDesired
     /// 被全局合理区间 [21:30, 01:30] 夹住
     case clampedByRange
-    /// 基准本身落在提醒范围外（夜班、极晚睡）→ 不静默改写，直接跳过
+    /// 基准落在常规提醒范围外（夜班、极晚睡）→ **不跳过**，按真实作息安排提醒；
+    /// 同时不再套用「期望 ±60」与 [21:30, 01:30] 两道夹子（那会把真实作息静默改写掉）。
+    case outOfRangeKept(baselineOffset: Int)
+    /// 时刻无法换算成日期（offset 越出 [0, 1440)）→ 兜底跳过，理论上不该发生
     case outOfRange(baselineOffset: Int)
     /// T_fire 已过但未到就寝点
     case immediateNow
@@ -177,6 +181,35 @@ public struct SleepPlan: Equatable, Sendable {
     public let contextFactors: SleepContextFactors?
     /// 实际准备就寝缓冲分钟数（含屏幕、咖啡、晚运动等动态延长）
     public let effectiveWindDownMinutes: Int
+
+    /// 卡片**永远要显示**的就寝时刻 offset。
+    ///
+    /// `outcome == .skipped` 时 `bedtimeOffset` 为 nil（越界 / 日期换算失败），
+    /// 但 `baselineOffset` 一定存在——UI 若直接读 `bedtimeOffset` 就会出现
+    /// 「今晚睡眠卡没有时间」的静默缺陷（2026-12-04 用户反馈）。
+    /// 展示层一律走这个属性，不得自己写 `??`。
+    public var displayBedtimeOffset: Int { bedtimeOffset ?? baselineOffset }
+
+    /// 计划被跳过的原因是否为「作息基准越界」（夜班 / 极晚睡）。
+    /// UI 用它区分「今晚已过就寝时间」与「超出提醒范围」两种跳过，
+    /// 不得各自再扫一遍 `reasons`。
+    ///
+    /// 注意：2026-12-04 起**基准越界不再跳过**，改走 `.outOfRangeKept`。
+    /// 这个属性现在只覆盖「时刻换算失败」的兜底跳过。
+    public var isOutOfRange: Bool {
+        reasons.contains { if case .outOfRange = $0 { return true }; return false }
+    }
+
+    /// 基准落在常规提醒范围（21:30–01:30）之外，但**照常安排提醒**。
+    /// 卡片据此提示「按你的实际作息提醒」，而不是显示「今晚不提醒」。
+    public var isOutsideConventionalRange: Bool {
+        reasons.contains { if case .outOfRangeKept = $0 { return true }; return false }
+    }
+
+    /// 计划被跳过是否因为「已经过了建议就寝时刻」。
+    public var isPastBedtime: Bool {
+        reasons.contains { if case .pastBedtime = $0 { return true }; return false }
+    }
 
     public init(
         nightKey: Date,
@@ -319,29 +352,15 @@ public enum SleepReminderPlanner {
             reasons.append(.defaultAnchor)
         }
 
-        // 基准本身越界（夜班 / 极晚睡）→ 不静默改写，跳过。
+        // 基准是否落在常规提醒范围（21:30–01:30）之外。
         // 判定对象：有习惯看**习惯本身**——混合锚点可能落回区间内，
-        // 但对夜班族来说那已是「与习惯无关的时刻」；无习惯才看期望/默认。
+        // 但对夜班族来说那已是「与习惯无关的时刻」。
+        //
+        // 2026-12-04 用户明确要求「不要跳过」：越界不再返回 skipped，而是
+        // **按真实作息继续算**，并且**不套用**下面两道夹子——套了就等于把
+        // 用户的实际作息静默改写成另一个时刻，比跳过更难发现。
         let rangeProbe = habitOffset ?? desired ?? 660
-        if rangeProbe < minBedtimeOffset || rangeProbe > maxBedtimeOffset {
-            reasons.append(.outOfRange(baselineOffset: rangeProbe))
-            return SleepPlan(
-                nightKey: nightKey,
-                outcome: .skipped,
-                bedtimeOffset: nil,
-                fireOffset: nil,
-                bedtime: nil,
-                fireAt: nil,
-                baselineOffset: baselineOffset,
-                shiftMinutes: 0,
-                effectiveSampleCount: nEff,
-                habitOffset: habitOffset,
-                reasons: reasons,
-                confidence: confidence(nEff: nEff, hasHabit: habitOffset != nil, hasDesired: desired != nil),
-                contextFactors: input.contextFactors,
-                effectiveWindDownMinutes: input.windDownMinutes
-            )
-        }
+        let anchorOutOfRange = rangeProbe < minBedtimeOffset || rangeProbe > maxBedtimeOffset
 
         // ③ 修正（单向主要提前；结合睡眠债、活力指数、运动量、天气气温、季节等）
         let debt = sleepDebtMinutes(samples: samples, goalMinutes: input.sleepGoalMinutes)
@@ -470,21 +489,29 @@ public enum SleepReminderPlanner {
         // ④ 三道 clamp
         var bedtime = baselineOffset + totalAdj
         bedtime = min(max(bedtime, baselineOffset - maxShift), baselineOffset + maxShift)
-        if let desire = desired {
-            let clamped = min(max(bedtime, desire - desiredBand), desire + desiredBand)
-            if clamped != bedtime {
-                bedtime = clamped
-                reasons.append(.clampedByDesired)
+        if anchorOutOfRange {
+            // 真实作息在常规范围外：只记一条说明，两道夹子一律不套
+            reasons.append(.outOfRangeKept(baselineOffset: rangeProbe))
+        } else {
+            if let desire = desired {
+                let clamped = min(max(bedtime, desire - desiredBand), desire + desiredBand)
+                if clamped != bedtime {
+                    bedtime = clamped
+                    reasons.append(.clampedByDesired)
+                }
+            }
+            do {
+                let clamped = min(max(bedtime, minBedtimeOffset), maxBedtimeOffset)
+                if clamped != bedtime {
+                    bedtime = clamped
+                    reasons.append(.clampedByRange)
+                }
             }
         }
-        do {
-            let clamped = min(max(bedtime, minBedtimeOffset), maxBedtimeOffset)
-            if clamped != bedtime {
-                bedtime = clamped
-                reasons.append(.clampedByRange)
-            }
-        }
-        let fire = bedtime - effectiveWindDown
+        // offset 的合法域是 [0, 1440)（距该夜 12:00 的墙上分钟数）。
+        // 越界基准 + 修正量可能顶出这个域，`date(nightKey:offset:)` 会返回 nil。
+        bedtime = min(max(bedtime, 0), 1439)
+        let fire = min(max(bedtime - effectiveWindDown, 0), 1439)
 
         guard let bedtimeDate = SleepNightNormalizer.date(nightKey: nightKey, offset: bedtime, calendar: calendar),
               let fireDate = SleepNightNormalizer.date(nightKey: nightKey, offset: fire, calendar: calendar) else {
@@ -696,6 +723,9 @@ public enum SleepPlanCopy {
                 if case .clampedByRange = reason {
                     parts.append("已调整到合理作息范围")
                 }
+                if case .outOfRangeKept = reason {
+                    parts.append("你的作息不在常规提醒范围（21:30–01:30）内，仍按实际作息提醒")
+                }
                 if case .weakPrior = reason, plan.confidence == .weakPrior {
                     parts.append("样本较少，按初步习惯")
                 }
@@ -759,8 +789,10 @@ public enum SleepPlanCopy {
                 lines.append("已贴到期望就寝时间 ±\(SleepReminderPlanner.desiredBand) 分钟边界（防止提醒把作息越带越偏）")
             case .clampedByRange:
                 lines.append("已贴到合理作息范围边界（21:30–01:30）")
+            case .outOfRangeKept(let baselineOffset):
+                lines.append("作息基准 \(SleepNightNormalizer.hourMinute(offset: baselineOffset)) 不在常规提醒范围 21:30–01:30 内：按你的实际作息安排提醒，不做静默改写")
             case .outOfRange(let baselineOffset):
-                lines.append("作息基准 \(SleepNightNormalizer.hourMinute(offset: baselineOffset)) 超出提醒范围 21:30–01:30，今晚不安排提醒")
+                lines.append("作息基准 \(SleepNightNormalizer.hourMinute(offset: baselineOffset)) 无法换算成有效时刻，今晚不安排提醒")
             case .immediateNow:
                 lines.append("提醒时刻已过，建议现在就准备就寝")
             case .pastBedtime:

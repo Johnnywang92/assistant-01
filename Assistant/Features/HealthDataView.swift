@@ -29,6 +29,7 @@ struct HealthDataView: View {
     @State private var isVitalitySuggestionExpanded = false
     @State private var isPleasureAdviceExpanded = true
     @State private var isSleepWhyExpanded = false
+    @State private var isSleepSkipBusy = false
     @State private var showDesiredBedtimeSheet = false
     @State private var showShareSheet = false
     @State private var dietTrendDays = 7
@@ -162,14 +163,20 @@ struct HealthDataView: View {
     // MARK: - 加载
 
     private func loadIfNeeded() async {
-        // 首次进入且从未请求过授权时，检查系统是否需要弹窗；已经做过选择则直接拉数据
+        // ① 先算一次今晚建议：卡片立刻有时间可看，不被 HealthKit 授权弹窗阻塞
+        //   （以前排在授权与 refreshToday 之后，弹窗挂起时卡片一直停在「正在计算…」）
+        await sleepScheduler.syncSleepReminders()
+        // ② 首次进入且从未请求过授权时，检查系统是否需要弹窗；已经做过选择则直接拉数据
         if !health.hasRequestedAuthorization {
             if await health.needsAuthorizationRequest() {
                 await health.requestAuthorization()
+                // 授权后睡眠样本可能从「空」变成「有」，必须让缓存失效，否则
+                // 接下来 10 分钟仍沿用空样本、卡片一直停在默认 23:00
+                sleepScheduler.invalidateSleepSampleCache()
             }
         }
         await health.refreshToday()
-        // 睡眠夜样本刷新后重算今晚建议（幂等，顺带对齐通知注册状态）
+        // ③ 睡眠夜样本刷新后重算今晚建议（幂等，顺带对齐通知注册状态）
         await sleepScheduler.syncSleepReminders()
     }
 
@@ -367,6 +374,7 @@ struct HealthDataView: View {
 
             if let plan = sleepScheduler.tonightPlan {
                 sleepPlanSummary(plan)
+                sleepSkipControl(for: plan)
 
                 if !sleepScheduler.hasDesiredBedtime {
                     Button {
@@ -428,9 +436,7 @@ struct HealthDataView: View {
                     }
                 }
             } else {
-                Text("正在结合你的作息计算今晚建议…")
-                    .font(.footnote)
-                    .foregroundStyle(AppColor.secondaryText)
+                sleepEmptyState
             }
         }
         .padding(AppSpacing.md)
@@ -440,9 +446,108 @@ struct HealthDataView: View {
         }
     }
 
+    /// `tonightPlan == nil` 的两种含义必须分开呈现：
+    /// 「还在算」与「算完仍无结果」。以前一律显示「正在计算…」，用户看到的是
+    /// 一张永远没有时间的卡（2026-12-04 反馈）。
+    @ViewBuilder
+    private var sleepEmptyState: some View {
+        if sleepScheduler.hasAttemptedSync {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                Text("暂时算不出今晚的建议")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(AppColor.text)
+                Text("可能还没有足够的入睡记录，或健康数据暂时读不到。稍后再试一次即可。")
+                    .font(.footnote)
+                    .foregroundStyle(AppColor.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    Task { await sleepScheduler.syncSleepReminders() }
+                } label: {
+                    Label("重新计算", systemImage: "arrow.clockwise")
+                        .font(.footnote.bold())
+                }
+                .buttonStyle(.bordered)
+                .tint(AppColor.primary)
+                .disabled(isSleepSkipBusy)
+            }
+        } else {
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("正在结合你的作息计算今晚建议…")
+                    .font(.footnote)
+                    .foregroundStyle(AppColor.secondaryText)
+            }
+        }
+    }
+
+    /// 「今晚不提醒」的真按钮。
+    ///
+    /// 以前这里只有一个**状态胶囊**写着「今晚不提醒」，看起来像按钮但点了没有任何反应
+    /// （2026-12-04 反馈）。现在：能提醒的夜晚给一个真按钮，点了立刻撤通知并把状态
+    /// 切成「已关闭今晚的睡眠提醒」，同时给出「恢复提醒」的撤销出口。
+    @ViewBuilder
+    private func sleepSkipControl(for plan: SleepPlan) -> some View {
+        if sleepScheduler.isTonightSkipped {
+            HStack(spacing: 8) {
+                Image(systemName: "bell.slash.fill")
+                    .font(.caption)
+                    .foregroundStyle(AppColor.secondaryText)
+                Text("已关闭今晚的睡眠提醒")
+                    .font(.footnote)
+                    .foregroundStyle(AppColor.secondaryText)
+                Spacer(minLength: 0)
+                Button {
+                    Task {
+                        isSleepSkipBusy = true
+                        await sleepScheduler.resumeTonight()
+                        isSleepSkipBusy = false
+                    }
+                } label: {
+                    Text("恢复提醒")
+                        .font(.footnote.bold())
+                }
+                .buttonStyle(.bordered)
+                .tint(AppColor.primary)
+                .disabled(isSleepSkipBusy)
+                .accessibilityLabel("恢复今晚的睡眠提醒")
+            }
+            .padding(.vertical, 2)
+        } else if plan.outcome != .skipped {
+            Button {
+                Task {
+                    isSleepSkipBusy = true
+                    await sleepScheduler.skipTonight()
+                    isSleepSkipBusy = false
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "bell.slash")
+                        .font(.caption)
+                    Text("今晚不提醒")
+                        .font(.footnote)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(AppColor.secondaryText)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppColor.softFill(AppColor.secondaryText, opacity: 0.10),
+                            in: RoundedRectangle(cornerRadius: AppRadius.small))
+            }
+            .buttonStyle(.plain)
+            .disabled(isSleepSkipBusy)
+            .accessibilityLabel("今晚不提醒")
+            .accessibilityHint("关闭今晚的睡眠提醒，可随时恢复")
+        }
+    }
+
     @ViewBuilder
     private func sleepStatusPill(for plan: SleepPlan) -> some View {
         let (text, color): (String, Color) = {
+            if sleepScheduler.isTonightSkipped {
+                return ("已关闭提醒", AppColor.secondaryText)
+            }
             switch plan.outcome {
             case .scheduled:
                 return sleepScheduler.notificationDenied
@@ -451,7 +556,10 @@ struct HealthDataView: View {
             case .immediate:
                 return ("现在准备睡", AppColor.warning)
             case .skipped:
-                return ("今晚不提醒", AppColor.secondaryText)
+                // 两种跳过原因必须分开：以前一律写「今晚不提醒」，与按钮语义撞车
+                return plan.isOutOfRange
+                    ? ("作息超出范围", AppColor.secondaryText)
+                    : ("已过就寝时间", AppColor.secondaryText)
             }
         }()
         Text(text)
@@ -462,75 +570,87 @@ struct HealthDataView: View {
             .background(AppColor.softFill(color), in: Capsule())
     }
 
+    /// 卡片主句。**任何 outcome 都要给出时刻**——`skipped` 时读
+    /// `plan.displayBedtimeOffset`（回落到基准），避免「今晚睡眠卡没有时间」。
     @ViewBuilder
     private func sleepPlanSummary(_ plan: SleepPlan) -> some View {
-        switch plan.outcome {
-        case .skipped:
-            VStack(alignment: .leading, spacing: 4) {
-                Text(SleepPlanCopy.headline(for: plan))
-                    .font(.subheadline.bold())
-                    .foregroundStyle(AppColor.text)
-                Text(SleepPlanCopy.body(for: plan))
-                    .font(.footnote)
+        HStack(alignment: .top, spacing: AppSpacing.md) {
+            VStack(spacing: 2) {
+                Text(SleepNightNormalizer.hourMinute(offset: plan.displayBedtimeOffset))
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .foregroundStyle(plan.outcome == .skipped ? AppColor.secondaryText : AppColor.feature)
+                Text(plan.outcome == .skipped ? "你的作息时刻" : "建议就寝")
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(AppColor.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(width: 96, height: 60)
+            .background(AppColor.softFill(plan.outcome == .skipped ? AppColor.secondaryText : AppColor.feature,
+                                          opacity: 0.08),
+                        in: RoundedRectangle(cornerRadius: AppRadius.card))
 
-        case .immediate, .scheduled:
-            HStack(alignment: .top, spacing: AppSpacing.md) {
-                VStack(spacing: 2) {
-                    Text(SleepNightNormalizer.hourMinute(offset: plan.bedtimeOffset ?? plan.baselineOffset))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .foregroundStyle(AppColor.feature)
-                    Text("建议就寝")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(AppColor.secondaryText)
-                }
-                .frame(width: 96, height: 60)
-                .background(AppColor.softFill(AppColor.feature, opacity: 0.08), in: RoundedRectangle(cornerRadius: AppRadius.card))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(sleepHeadline(for: plan))
+                    .font(.subheadline.bold())
+                    .foregroundStyle(sleepHeadlineColor(for: plan))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(SleepPlanCopy.body(for: plan))
+                    .font(.caption)
+                    .foregroundStyle(AppColor.secondaryText)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    if plan.outcome == .immediate {
-                        Text("提醒时刻已过，现在就准备睡吧")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(AppColor.warning)
-                    } else if let fire = plan.fireOffset, !sleepScheduler.notificationDenied {
-                        Text("将在 \(SleepNightNormalizer.hourMinute(offset: fire)) 提醒你准备（提前 \(plan.effectiveWindDownMinutes) 分钟）")
-                            .font(.subheadline)
-                            .foregroundStyle(AppColor.text)
-                    } else {
-                        Text("今晚按建议时刻就寝")
-                            .font(.subheadline)
-                            .foregroundStyle(AppColor.text)
-                    }
-                    Text(SleepPlanCopy.body(for: plan))
-                        .font(.caption)
-                        .foregroundStyle(AppColor.secondaryText)
-                        .lineLimit(4)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if let onset = sleepScheduler.lastNightSleepOnset {
-                        let cal = Calendar.current
-                        let h = cal.component(.hour, from: onset)
-                        let m = cal.component(.minute, from: onset)
-                        HStack(spacing: 4) {
-                            Image(systemName: "bed.double.fill")
-                                .font(.caption2)
-                                .foregroundStyle(AppColor.feature)
-                            Text("昨夜入睡时刻：\(String(format: "%02d:%02d", h, m))")
+                if let onset = sleepScheduler.lastNightSleepOnset {
+                    let cal = Calendar.current
+                    let h = cal.component(.hour, from: onset)
+                    let m = cal.component(.minute, from: onset)
+                    HStack(spacing: 4) {
+                        Image(systemName: "bed.double.fill")
+                            .font(.caption2)
+                            .foregroundStyle(AppColor.feature)
+                        Text("昨夜入睡时刻：\(String(format: "%02d:%02d", h, m))")
+                            .font(.caption2)
+                            .foregroundStyle(AppColor.secondaryText)
+                        if let totalH = sleepScheduler.lastNightTotalSleepHours, totalH > 0 {
+                            Text("· 总睡眠 \(String(format: "%.1f", totalH))h")
                                 .font(.caption2)
                                 .foregroundStyle(AppColor.secondaryText)
-                            if let totalH = sleepScheduler.lastNightTotalSleepHours, totalH > 0 {
-                                Text("· 总睡眠 \(String(format: "%.1f", totalH))h")
-                                    .font(.caption2)
-                                    .foregroundStyle(AppColor.secondaryText)
-                            }
                         }
-                        .padding(.top, 2)
                     }
+                    .padding(.top, 2)
                 }
-                Spacer(minLength: 0)
             }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func sleepHeadline(for plan: SleepPlan) -> String {
+        if sleepScheduler.isTonightSkipped {
+            return "今晚不再提醒你"
+        }
+        switch plan.outcome {
+        case .skipped:
+            return plan.isOutOfRange
+                ? "你的作息超出提醒范围（21:30–01:30）"
+                : "今晚已过建议就寝时间"
+        case .immediate:
+            return "提醒时刻已过，现在就准备睡吧"
+        case .scheduled:
+            if sleepScheduler.notificationDenied {
+                return "通知未开启，今晚不会提醒你"
+            }
+            if let fire = plan.fireOffset {
+                return "将在 \(SleepNightNormalizer.hourMinute(offset: fire)) 提醒你准备（提前 \(plan.effectiveWindDownMinutes) 分钟）"
+            }
+            return "今晚按建议时刻就寝"
+        }
+    }
+
+    private func sleepHeadlineColor(for plan: SleepPlan) -> Color {
+        if sleepScheduler.isTonightSkipped { return AppColor.secondaryText }
+        switch plan.outcome {
+        case .immediate: return AppColor.warning
+        case .skipped: return AppColor.text
+        case .scheduled: return sleepScheduler.notificationDenied ? AppColor.danger : AppColor.text
         }
     }
 

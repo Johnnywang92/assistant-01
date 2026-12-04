@@ -213,4 +213,108 @@ final class HomeSnapshotTests: XCTestCase {
         )
         XCTAssertEqual(snapshot.priorityTaskID, pending.id)
     }
+
+    // MARK: - 节奏卡空态不渲染
+
+    /// 窗口里一个占用都没有 → `.hidden`。否则时间带就是一根纯灰条，
+    /// 文案还和「今日概览」的「剩余空闲」重复，整张卡零信息量。
+    func testRhythmIsHiddenWhenNothingOccupiesTheWindow() {
+        let snapshot = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: schedule, now: now, calendar: calendar
+        )
+        XCTAssertEqual(snapshot.rhythmState, .hidden)
+    }
+
+    /// 有日历占用或提醒点 → `.shaped`，卡片才出现。
+    func testRhythmIsShapedWhenWindowHasOccupancy() {
+        let withBusy = HomeScheduleFact(
+            windowStart: schedule.windowStart,
+            windowEnd: schedule.windowEnd,
+            busy: [HomeBusyInterval(start: date(2026, 11, 10, 12, 0), end: date(2026, 11, 10, 14, 0))]
+        )
+        let snapshot = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: withBusy, now: now, calendar: calendar
+        )
+        XCTAssertEqual(snapshot.rhythmState, .shaped)
+    }
+
+    /// 已过窗口终点 → `.hidden`。此时 `freeMinutes` 恒为 0（空闲段起点被夹到 now 后全部丢弃），
+    /// 时间带却还画着整个窗口，纯误导。
+    func testRhythmIsHiddenAfterWindowEnd() {
+        let withBusy = HomeScheduleFact(
+            windowStart: schedule.windowStart,
+            windowEnd: schedule.windowEnd,
+            busy: [HomeBusyInterval(start: date(2026, 11, 10, 12, 0), end: date(2026, 11, 10, 14, 0))]
+        )
+        let snapshot = HomeSnapshotBuilder.make(
+            todos: [todo()],
+            schedule: withBusy,
+            now: date(2026, 11, 10, 22, 30),
+            calendar: calendar
+        )
+        XCTAssertEqual(snapshot.rhythmState, .hidden)
+        XCTAssertEqual(snapshot.freeMinutes, 0, "过窗口终点后不应再报任何空闲")
+    }
+
+    /// 没有有效窗口（`.unscheduled`）→ `.hidden`，且 `nowFraction` 归零不产生 NaN。
+    func testRhythmIsHiddenWithoutWindow() {
+        let snapshot = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: .unscheduled, now: now, calendar: calendar
+        )
+        XCTAssertEqual(snapshot.rhythmState, .hidden)
+        XCTAssertEqual(snapshot.nowFraction, 0)
+        XCTAssertFalse(snapshot.nowFraction.isNaN)
+    }
+
+    /// `nowFraction` 必须落在 0...1，且窗口中点对应 0.5。
+    func testNowFractionTracksNowWithinWindow() {
+        let withBusy = HomeScheduleFact(
+            windowStart: schedule.windowStart,
+            windowEnd: schedule.windowEnd,
+            busy: [HomeBusyInterval(start: date(2026, 11, 10, 12, 0), end: date(2026, 11, 10, 14, 0))]
+        )
+        // 窗口 09:00–21:00，中点 15:00
+        let mid = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: withBusy, now: date(2026, 11, 10, 15, 0), calendar: calendar
+        )
+        XCTAssertEqual(mid.nowFraction, 0.5, accuracy: 0.0001)
+
+        // 窗口之前 / 之后都夹住，不越界
+        let before = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: withBusy, now: date(2026, 11, 10, 6, 0), calendar: calendar
+        )
+        XCTAssertEqual(before.nowFraction, 0)
+        let after = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: withBusy, now: date(2026, 11, 10, 23, 0), calendar: calendar
+        )
+        XCTAssertEqual(after.nowFraction, 1)
+    }
+
+    // MARK: - 日历读不到 ≠ 今天没安排
+
+    /// 日历未授权时 `busy` 恒空，`isAllDayFree` 会变 true、`freeMinutes` 等于整个窗口。
+    /// 这两个值都不可信，UI 必须先判 `isFreeTimeKnown`。
+    func testUnreadableCalendarMarksFreeTimeAsUnknown() {
+        let unreadable = HomeScheduleFact(
+            windowStart: schedule.windowStart,
+            windowEnd: schedule.windowEnd,
+            calendarReadable: false
+        )
+        let snapshot = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: unreadable, now: now, calendar: calendar
+        )
+        XCTAssertFalse(snapshot.isFreeTimeKnown)
+        XCTAssertTrue(snapshot.isAllDayFree, "占用确实为空——但这是没读到，不是真的没安排")
+        XCTAssertGreaterThan(snapshot.freeMinutes, 0, "正因如此，这个数字绝不能直接渲染")
+        XCTAssertEqual(snapshot.rhythmState, .hidden)
+    }
+
+    /// 默认 `calendarReadable == true`，旧调用点（时间轴、既有测试）行为逐字不变。
+    func testCalendarReadableDefaultsToTrue() {
+        XCTAssertTrue(schedule.calendarReadable)
+        let snapshot = HomeSnapshotBuilder.make(
+            todos: [todo()], schedule: schedule, now: now, calendar: calendar
+        )
+        XCTAssertTrue(snapshot.isFreeTimeKnown)
+    }
 }

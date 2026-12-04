@@ -186,6 +186,7 @@ final class WidgetSnapshotSyncController: WidgetBridgeAppHook {
             total: snapshot.total,
             freeMinutes: snapshot.freeMinutes,
             isAllDayFree: snapshot.isAllDayFree,
+            isFreeTimeKnown: snapshot.isFreeTimeKnown,
             priorityTaskTitle: priorityTitle,
             freeRatio: freeRatio,
             busyRatio: busyRatio
@@ -193,7 +194,8 @@ final class WidgetSnapshotSyncController: WidgetBridgeAppHook {
     }
 
     /// 当日窗口与占用。与 App 首页 `homeSchedule` 保持同源：
-    /// 起床 → 下班窗口（终点不含）+ 系统日历非全天日程 + 定时待办作为提醒点。
+    /// 起床 → 下班窗口（终点不含）+ 系统日历非全天日程 + 定时待办占用（前后各 30 分钟起）
+    /// + 定时待办作为提醒点。
     private static func homeScheduleFact(
         context: ModelContext,
         activeItems: [TodoItem],
@@ -225,11 +227,19 @@ final class WidgetSnapshotSyncController: WidgetBridgeAppHook {
             .compactMap { $0.reminderOverrideAt ?? $0.dueAt }
             .filter { $0 >= wake && $0 < off }
 
-        return HomeScheduleFact(
+        return HomeScheduleFact.make(
             windowStart: wake,
             windowEnd: off,
-            busy: busy,
-            reminders: reminders
+            calendarBusy: busy,
+            todoSchedules: TodoItem.occupancySchedules(
+                in: activeItems,
+                dayStart: startOfToday,
+                dayEnd: dayEnd,
+                calendar: calendar
+            ),
+            reminders: reminders,
+            // 与 App 首页同口径：没加载成功就不能把「读不到」当「没有」。
+            calendarReadable: CalendarAgendaService.shared.result == .loaded
         )
     }
 

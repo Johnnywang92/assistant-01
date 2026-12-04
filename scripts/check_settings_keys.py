@@ -68,6 +68,8 @@ EXEMPT = {
     "overdue_triage_last_date": "逾期分诊的当日节流日期",
     "expense_exchange_rate_updated_at": "汇率同步时间戳",
     "sleepReminder.lastRemindedNightKey": "「本夜已提醒」节流标记",
+    "sleepReminder.skippedNightKey": "「今晚不提醒」用户显式跳过标记：按夜归属日记录，跨过 05:00 自动失效；"
+                                    "换机后本就该按新设备重新判定，搬过去只会让新设备莫名少一晚提醒",
     "voice_memo_pending_resume_marker": "语音备忘中断恢复标记：只指向本机已落库的备忘，指向的数据随主库走，标记本身不该搬到新设备",
     "psych_reminder_last_notified_at": "心理提醒最近通知时间戳，本地冷却窗口节流标记；"
                                        "换机后应重新按新数据判定，不该把「已提醒过」搬过去",
@@ -80,6 +82,8 @@ EXEMPT = {
     "anniversary_last_notification_dates": "纪念日最近通知日期",
     "travel_ticket_added_records": "行程票已生成待办的去重记录",
     "travel_ticket_dismissed_records": "行程票已忽略记录",
+    "travel_ticket_generated_todo_ids": "出行购票功能自动生成的待办 UUID 登记簿：用于把它们从「待扫描的出行待办」里排除，"
+                                       "属于去重运行态；换机后旧待办不会随主库以外的东西搬过来，丢了只影响重新提示一次",
     "expense_budget_alert_state_v1": "预算预警的触发状态位",
     "pickup_checkout_session_v1": "进行中的取件销号会话，跨设备无意义",
     "departure_checklist_seeded": "一次性播种标记",

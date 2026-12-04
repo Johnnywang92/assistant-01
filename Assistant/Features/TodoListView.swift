@@ -1417,8 +1417,8 @@ struct TodoListView: View {
     }
 
     /// 与 `DayTimelineView` 完全同源的当日窗口：起床 → 下班，终点不含。
-    /// 占用只取系统日历的非全天日程；定时待办按「提醒时间点」进入时间带，
-    /// 不再伪造 30 分钟占用。空闲时长由 Core 的 `DayScheduleCalculator` 统一算。
+    /// 占用 = 系统日历的非全天日程 **+ 每条定时待办前后各 30 分钟（可在表单里拉长/缩短/关掉）**；
+    /// 定时待办同时按「提醒时间点」进入时间带。空闲时长由 Core 的 `DayScheduleCalculator` 统一算。
     private var homeSchedule: HomeScheduleFact {
         let calendar = Calendar.current
         let startOfToday = calendar.startOfDay(for: .now)
@@ -1435,15 +1435,27 @@ struct TodoListView: View {
         let busy = calendarAgenda.events
             .filter { !$0.isAllDay && $0.startDate < dayEnd && $0.endDate > startOfToday }
             .map { HomeBusyInterval(start: $0.startDate, end: $0.endDate) }
-        let reminders = activeTodos
+        // 节奏卡是「今天这一天」的概览，不能跟着左侧标签筛选变：
+        // 用全量未完成事项，而不是 tag 过滤后的 activeTodos。
+        let occupancySource = classified.active
+        let reminders = occupancySource
             .compactMap { $0.reminderOverrideAt ?? $0.dueAt }
             .filter { $0 >= wake && $0 < off }
 
-        return HomeScheduleFact(
+        return HomeScheduleFact.make(
             windowStart: wake,
             windowEnd: off,
-            busy: busy,
-            reminders: reminders
+            calendarBusy: busy,
+            todoSchedules: TodoItem.occupancySchedules(
+                in: occupancySource,
+                dayStart: startOfToday,
+                dayEnd: dayEnd,
+                calendar: calendar
+            ),
+            reminders: reminders,
+            // 只有真的加载成功才算读得到；nil（还没加载）与 denied 都算读不到，
+            // 否则首页会把「没读到系统日程」谎报成「全天空闲」。
+            calendarReadable: calendarAgenda.result == .loaded
         )
     }
 
@@ -1617,6 +1629,14 @@ struct TodoListView: View {
             overrides[HomeBannerID.anniversary] = (
                 title: "\(upcoming.title) · 还有 \(upcoming.daysUntil) 天",
                 detail: "纪念日筹备，可一键把准备事项加入待办"
+            )
+        }
+        if let ticket = ticketReminder.activeUpcomingTicket {
+            // 旧实现不管阶段一律写死「车票开售提醒」，可实际阶段可能是机票预订期 /
+            // 场馆预约 / 临近出发——标题和内容对不上，用户只会觉得这条提示没头没尾。
+            overrides[HomeBannerID.ticket] = (
+                title: "\(ticket.title) · 还有 \(ticket.daysUntilDeparture) 天出行",
+                detail: "\(ticket.stageBadgeText)。\(ticket.recommendationDescription)"
             )
         }
         if seniorManager.isSeniorModeEnabled {
@@ -1816,14 +1836,20 @@ struct TodoListView: View {
                     }
 
                     // 3. 今日概览卡：完成环 + 三项数字（数据全部来自 Core）
-                    HomeOverviewCard(snapshot: homeSnapshot, fontScale: scale) {
+                    //    两张卡共用同一份快照：homeSnapshot 是计算属性，这里只算一次。
+                    let snapshot = homeSnapshot
+                    HomeOverviewCard(snapshot: snapshot, fontScale: scale) {
                         showCompletedHistory = true
                     }
                     .padding(.horizontal, AppSpacing.xl)
 
-                    // 4. 今日节奏卡：时间带宽度按窗口比例算
-                    HomeRhythmCard(snapshot: homeSnapshot, windowText: homeWindowText, fontScale: scale)
-                        .padding(.horizontal, AppSpacing.xl)
+                    // 4. 今日节奏卡：时间带宽度按窗口比例算。
+                    //    **空态整张不渲染**——没有占用时时间带就是一根纯灰条，
+                    //    文案还和上一张卡的「剩余空闲」重复，零信息量。判定在 Core。
+                    if snapshot.rhythmState == .shaped {
+                        HomeRhythmCard(snapshot: snapshot, windowText: homeWindowText, fontScale: scale)
+                            .padding(.horizontal, AppSpacing.xl)
+                    }
 
                     // 4.5 晚间 15 秒收口卡（仅晚间且今日 0 记录、开关开启时呈现）
                     EveningWrapUpCardView()

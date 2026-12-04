@@ -43,6 +43,18 @@ public enum HomeTimelineSegment: String, CaseIterable, Hashable, Sendable {
     case reminder
 }
 
+/// 今日节奏卡的渲染状态。
+///
+/// **「空」不是一种可展示的状态**：窗口内一个占用都没有时，时间带就是一根纯灰条，
+/// 而卡片底下的文案「剩余空闲 X」又和上一张「今日概览」里的同一个数字重复——
+/// 整张卡零信息量，却占掉 100pt 高度。所以空态一律 `.hidden`，由 App 层不渲染整张卡。
+public enum HomeRhythmState: String, Hashable, Sendable {
+    /// 不渲染：没有有效窗口 / 今天已经过完 / 窗口内一个占用都没有。
+    case hidden
+    /// 有占用，时间带可读。
+    case shaped
+}
+
 /// 时间带的**一段**。`weight` 是该段占当日窗口的比例（0...1），
 /// 视图用它算宽度；这里不产任何像素值，杜绝两端各写一套硬编码。
 public struct HomeTimelineSlice: Hashable, Sendable {
@@ -94,17 +106,26 @@ public struct HomeScheduleFact: Hashable, Sendable {
     public let windowEnd: Date
     public let busy: [HomeBusyInterval]
     public let reminders: [Date]
+    /// 系统日历是否真的读得到。
+    ///
+    /// **false 不等于「今天没安排」**：`CalendarAgendaService.loadTodayEventsIfAuthorized`
+    /// 在没有 fullAccess 时直接 return，`busy` 恒为空数组。此时把「读不到」当成「没有」，
+    /// 首页与小组件都会谎报「全天空闲 / 剩余空闲 11h30m」——一个编出来的数字。
+    /// 默认 true，旧调用点（时间轴、既有测试）行为逐字不变。
+    public let calendarReadable: Bool
 
     public init(
         windowStart: Date,
         windowEnd: Date,
         busy: [HomeBusyInterval] = [],
-        reminders: [Date] = []
+        reminders: [Date] = [],
+        calendarReadable: Bool = true
     ) {
         self.windowStart = windowStart
         self.windowEnd = windowEnd
         self.busy = busy
         self.reminders = reminders
+        self.calendarReadable = calendarReadable
     }
 
     /// 没有安排任何日程（空态）：此时空闲写「全天空闲」，不写 0。
@@ -132,6 +153,12 @@ public struct HomeSnapshot: Hashable, Sendable {
     public let bannerTone: HomeBannerTone
     public let hasSchedule: Bool
     public let hasOccupancy: Bool
+    /// 系统日历是否读得到（见 `HomeScheduleFact.calendarReadable`）。
+    public let calendarReadable: Bool
+    /// 节奏卡该不该渲染（见 `HomeRhythmState`）。
+    public let rhythmState: HomeRhythmState
+    /// 「现在」在当日窗口中的位置（0...1），视图画当前位置标记用；无有效窗口时为 0。
+    public let nowFraction: Double
 
     public init(
         done: Int,
@@ -143,7 +170,10 @@ public struct HomeSnapshot: Hashable, Sendable {
         state: HomeProgressState,
         bannerTone: HomeBannerTone,
         hasSchedule: Bool,
-        hasOccupancy: Bool
+        hasOccupancy: Bool,
+        calendarReadable: Bool = true,
+        rhythmState: HomeRhythmState = .hidden,
+        nowFraction: Double = 0
     ) {
         self.done = done
         self.total = total
@@ -155,6 +185,9 @@ public struct HomeSnapshot: Hashable, Sendable {
         self.bannerTone = bannerTone
         self.hasSchedule = hasSchedule
         self.hasOccupancy = hasOccupancy
+        self.calendarReadable = calendarReadable
+        self.rhythmState = rhythmState
+        self.nowFraction = max(0, min(1, nowFraction))
     }
 
     public static let empty = HomeSnapshot(
@@ -175,7 +208,14 @@ public struct HomeSnapshot: Hashable, Sendable {
     }
 
     /// 空态口径：无日程 ≠ 空闲 0 分钟。UI 用这个开关决定写「全天空闲」还是具体时长。
+    ///
+    /// **注意先判 `isFreeTimeKnown`**：日历没授权时 `hasOccupancy` 恒为 false，
+    /// 但那是「没读到」而不是「真的没安排」。
     public var isAllDayFree: Bool { !hasOccupancy }
+
+    /// 空闲时长是否可信。日历读不到时，窗口里「没有占用」只是没读到，
+    /// 绝不能当事实渲染成一个具体时长或「全天空闲」。
+    public var isFreeTimeKnown: Bool { calendarReadable }
 }
 
 public enum HomeSnapshotBuilder {
@@ -227,8 +267,32 @@ public enum HomeSnapshotBuilder {
             state: state,
             bannerTone: tone,
             hasSchedule: schedule.hasSchedule,
-            hasOccupancy: schedule.hasOccupancy
+            hasOccupancy: schedule.hasOccupancy,
+            calendarReadable: schedule.calendarReadable,
+            rhythmState: rhythmState(schedule: schedule, now: now),
+            nowFraction: nowFraction(schedule: schedule, now: now)
         )
+    }
+
+    // MARK: - 节奏卡该不该出现
+
+    /// 三条都不满足才渲染：
+    /// 1. 有有效窗口（起床 < 下班）；
+    /// 2. 今天还没过完——过下班点后 `freeMinutes` 恒为 0（空闲段起点被夹到 `now`，
+    ///    `now > windowEnd` 时全被丢弃），时间带却还画着整个窗口，纯误导；
+    /// 3. 窗口里至少有一个占用——否则时间带是一根纯灰条，零信息量。
+    private static func rhythmState(schedule: HomeScheduleFact, now: Date) -> HomeRhythmState {
+        guard schedule.hasSchedule else { return .hidden }
+        guard now < schedule.windowEnd else { return .hidden }
+        guard schedule.hasOccupancy else { return .hidden }
+        return .shaped
+    }
+
+    private static func nowFraction(schedule: HomeScheduleFact, now: Date) -> Double {
+        guard schedule.hasSchedule else { return 0 }
+        let span = schedule.windowEnd.timeIntervalSince(schedule.windowStart)
+        guard span > 0 else { return 0 }
+        return max(0, min(1, now.timeIntervalSince(schedule.windowStart) / span))
     }
 
     // MARK: - 主任务判定（视图不排序）

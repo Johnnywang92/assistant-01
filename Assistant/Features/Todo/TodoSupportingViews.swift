@@ -262,3 +262,35 @@ struct TodoCategoryCustomizationView: View {
         }
     }
 }
+
+// MARK: - 占用时段（新建 / 编辑两个表单共用）
+
+/// 「占用时段」行：一条有时间的事项默认占用它前后各 30 分钟，
+/// 用户在这里拉长、缩短，或设成 0（完全不占时间）。
+///
+/// 新建页与编辑页必须共用这一个控件：两处各写一套步进与预览，
+/// 迟早会出现「新建能选 45 分钟、编辑只能选 30」的静默分叉。
+struct TodoOccupancyBufferRow: View {
+    @Binding var bufferMinutes: Int
+    /// 当前表单的日程快照，只用于预览占用区间；规则仍在 Core `TodoOccupancy`。
+    let schedule: TodoSchedule
+
+    var body: some View {
+        Stepper(
+            value: $bufferMinutes,
+            in: 0...TodoOccupancy.maxBufferMinutes,
+            step: TodoOccupancy.stepMinutes
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(bufferMinutes == 0 ? "不占用时间" : "前后各占用 \(bufferMinutes) 分钟")
+                if let interval = TodoOccupancy.interval(for: schedule) {
+                    Text("占用 \(interval.start.formatted(.dateTime.hour().minute())) – \(interval.end.formatted(.dateTime.hour().minute()))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityLabel("占用时段")
+        .accessibilityValue(bufferMinutes == 0 ? "不占用时间" : "前后各 \(bufferMinutes) 分钟")
+    }
+}

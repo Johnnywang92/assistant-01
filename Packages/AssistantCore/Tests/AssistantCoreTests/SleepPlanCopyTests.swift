@@ -69,12 +69,15 @@ final class SleepPlanCopyTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.contains("习惯占 43%") }, "\(lines)")
     }
 
-    /// 越界跳过：明细必须说明范围，且 outcome=skipped。
-    func testOutOfRangeReasonLineMentionsRange() throws {
+    /// 越界（夜班/极晚睡）：**不再跳过**，明细必须说明范围与「按实际作息提醒」。
+    func testOutOfRangeKeptReasonLineMentionsRange() throws {
         let p = plan(samples: (1...7).map { sample(840, daysAgo: $0) }) // 习惯 02:00 越界
-        XCTAssertEqual(p.outcome, .skipped)
+        XCTAssertNotEqual(p.outcome, .skipped)
+        XCTAssertEqual(p.bedtimeOffset, 840)
         let lines = SleepPlanCopy.reasonLines(for: p)
         XCTAssertTrue(lines.contains { $0.contains("21:30") && $0.contains("01:30") })
+        XCTAssertTrue(lines.contains { $0.contains("按你的实际作息安排提醒") })
+        XCTAssertTrue(SleepPlanCopy.body(for: p).contains("仍按实际作息提醒"))
     }
 
     /// 默认降级：明细必须注明「暂按默认」，不得声称智能计算。

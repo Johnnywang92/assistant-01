@@ -23,6 +23,11 @@ public struct WidgetHomeOverview: Codable, Hashable, Sendable {
     public var freeMinutes: Int
     /// 无日程占用 → 写「全天空闲」而不是「0 分钟」
     public var isAllDayFree: Bool
+    /// 空闲时长是否可信。**nil = 旧快照**，按已知处理以保持既有行为。
+    ///
+    /// 日历未授权时 `busy` 恒为空，`isAllDayFree` 会变 true、freeMinutes 会等于整个窗口——
+    /// 那是「没读到」而不是「真的没安排」，必须写「未连日历」而不是编一个数字。
+    public var isFreeTimeKnown: Bool?
     /// 主任务标题（Core 判定，视图不排序）
     public var priorityTaskTitle: String?
     /// 今日节奏：空闲占比（0...1）
@@ -35,6 +40,7 @@ public struct WidgetHomeOverview: Codable, Hashable, Sendable {
         total: Int,
         freeMinutes: Int,
         isAllDayFree: Bool,
+        isFreeTimeKnown: Bool? = nil,
         priorityTaskTitle: String?,
         freeRatio: Double,
         busyRatio: Double
@@ -43,6 +49,7 @@ public struct WidgetHomeOverview: Codable, Hashable, Sendable {
         self.total = total
         self.freeMinutes = freeMinutes
         self.isAllDayFree = isAllDayFree
+        self.isFreeTimeKnown = isFreeTimeKnown
         self.priorityTaskTitle = priorityTaskTitle
         self.freeRatio = min(1, max(0, freeRatio))
         self.busyRatio = min(1, max(0, busyRatio))
@@ -54,8 +61,9 @@ public struct WidgetHomeOverview: Codable, Hashable, Sendable {
     }
 
     /// 空闲时长的可读文案。口径与 App 首页一致：
-    /// 无日程 → 「全天空闲」；否则 → 「4h16m」。
+    /// 日历读不到 → 「未连日历」；无日程 → 「全天空闲」；否则 → 「4h16m」。
     public var freeTimeText: String {
+        if isFreeTimeKnown == false { return "未连日历" }
         if isAllDayFree { return "全天空闲" }
         let hours = freeMinutes / 60
         let minutes = freeMinutes % 60

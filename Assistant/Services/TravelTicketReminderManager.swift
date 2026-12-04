@@ -181,6 +181,8 @@ public final class TravelTicketReminderManager: ObservableObject {
     private let dismissedKey = "travel_ticket_dismissed_records"
     private let addedTodoKey = "travel_ticket_added_records"
     private let notificationKey = "travel_ticket_notified_dates"
+    /// 本功能自动生成的购票/预约待办 UUID 登记簿。用于把它们从「待扫描的出行待办」里排除。
+    private static let generatedTodoKey = "travel_ticket_generated_todo_ids"
 
     private init() {}
 
@@ -226,6 +228,11 @@ public final class TravelTicketReminderManager: ObservableObject {
                 continue
             }
 
+            // 本功能自己生成的购票/预约待办不得再被扫成「新的出行提醒」。
+            // 否则用户刚点「确认添加待办」，横幅立刻为这三条新待办重新出现，
+            // 关掉一条又冒出下一条，永远消不掉。
+            guard !Self.isGeneratedTicketTodo(item) else { continue }
+
             guard Self.shouldSuggestCrossCityTickets(
                 title: item.title,
                 station: item.station,
@@ -238,8 +245,9 @@ public final class TravelTicketReminderManager: ObservableObject {
                 continue
             }
 
-            let itemId = "todo_travel_\(item.id.uuidString)_\(daysUntil)"
-            if isDismissed(id: itemId) || isTodoAdded(id: itemId) {
+            let stableKey = Self.userTodoStableKey(itemID: item.id)
+            let itemId = Self.userTodoTicketID(itemID: item.id, departureDay: targetDay, cal: cal)
+            if isDismissed(id: itemId, stableKey: stableKey) || isTodoAdded(id: itemId, stableKey: stableKey) {
                 continue
             }
 
@@ -254,6 +262,49 @@ public final class TravelTicketReminderManager: ObservableObject {
         }
 
         return nil
+    }
+
+    // MARK: - 提醒 ID 口径（必须与「距今天数」解耦）
+
+    /// 用户自建出行待办的提醒 ID 稳定前缀（只含待办 UUID）。
+    static func userTodoStableKey(itemID: UUID) -> String {
+        "todo_travel_\(itemID.uuidString)"
+    }
+
+    /// 用户自建出行待办的提醒 ID。
+    ///
+    /// **不能把 `daysUntil` 拼进 ID**。旧实现写成 `todo_travel_<uuid>_<daysUntil>`，
+    /// 于是「不再提醒 / 已加入」这两个持久化标记每天失效一次：今天点了不再提醒，
+    /// 明天 ID 变了，横幅原样回来——表现就是「关了也没用，一直挂着」。
+    ///
+    /// 这里用**出发日**做作用域：同一趟出行内恒定；用户把行程改期后视为新出行，重新提醒。
+    static func userTodoTicketID(itemID: UUID, departureDay: Date, cal: Calendar) -> String {
+        let c = cal.dateComponents([.year, .month, .day], from: departureDay)
+        let stamp = String(
+            format: "%04d%02d%02d",
+            c.year ?? 0,
+            c.month ?? 0,
+            c.day ?? 0
+        )
+        return "\(userTodoStableKey(itemID: itemID))_\(stamp)"
+    }
+
+    /// 是否为本功能自动生成的购票 / 预约待办。
+    ///
+    /// 两条判定：
+    /// 1. 落库时登记的 UUID —— 准确，覆盖本次升级之后生成的全部待办；
+    /// 2. 标题形状兜底 —— 覆盖升级前就已存在的生成待办。生成器
+    ///    （`generateProposedTicketTodos`）是唯一会写出「emoji 前缀 + 【出行名】」
+    ///    这种标题的来源，emoji 前缀不受本地化影响。
+    static func isGeneratedTicketTodo(_ item: TodoItem) -> Bool {
+        if generatedTodoIDs().contains(item.id.uuidString) { return true }
+        let title = item.title
+        guard title.contains("【"), title.contains("】") else { return false }
+        return ["🚂", "✈️", "🏛️"].contains { title.hasPrefix($0) }
+    }
+
+    private static func generatedTodoIDs() -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: generatedTodoKey) ?? [])
     }
 
     // MARK: - 同城 vs 异地跨城判断（避免在用户所在城市看展/活动时误提示购买火车票/机票）
@@ -736,6 +787,9 @@ public final class TravelTicketReminderManager: ObservableObject {
         for todo in inserted {
             TodoNotificationManager.shared.scheduleNotification(for: todo)
         }
+        // 登记生成待办：否则下一次巡检会把它们当成「用户新建的跨城出行」重新扫出来，
+        // 横幅关掉一条又冒出下一条。
+        markGeneratedTodos(inserted.map(\.id))
         markTodoAdded(id: info.id)
         self.activeUpcomingTicket = nil
         return inserted.count
@@ -792,9 +846,9 @@ public final class TravelTicketReminderManager: ObservableObject {
 
     // MARK: - 内部持久化辅助
 
-    private func isDismissed(id: String) -> Bool {
+    private func isDismissed(id: String, stableKey: String? = nil) -> Bool {
         let set = Set(UserDefaults.standard.stringArray(forKey: dismissedKey) ?? [])
-        return set.contains(id)
+        return Self.matchesStored(set, id: id, stableKey: stableKey)
     }
 
     private func markDismissed(id: String) {
@@ -803,14 +857,32 @@ public final class TravelTicketReminderManager: ObservableObject {
         UserDefaults.standard.set(Array(set), forKey: dismissedKey)
     }
 
-    private func isTodoAdded(id: String) -> Bool {
+    private func isTodoAdded(id: String, stableKey: String? = nil) -> Bool {
         let set = Set(UserDefaults.standard.stringArray(forKey: addedTodoKey) ?? [])
-        return set.contains(id)
+        return Self.matchesStored(set, id: id, stableKey: stableKey)
     }
 
     private func markTodoAdded(id: String) {
         var set = Set(UserDefaults.standard.stringArray(forKey: addedTodoKey) ?? [])
         set.insert(id)
         UserDefaults.standard.set(Array(set), forKey: addedTodoKey)
+    }
+
+    /// 命中持久化标记。`stableKey` 用来兼容旧格式 ID（`todo_travel_<uuid>_<daysUntil>`）：
+    /// 升级前用户点过的「不再提醒 / 已加入」不得因为 ID 口径变化而复活。
+    /// UUID 全局唯一，前缀匹配不会误伤别的待办。
+    static func matchesStored(_ stored: Set<String>, id: String, stableKey: String?) -> Bool {
+        if stored.contains(id) { return true }
+        guard let stableKey else { return false }
+        let prefix = stableKey + "_"
+        return stored.contains { $0.hasPrefix(prefix) }
+    }
+
+    /// 登记本次生成的购票/预约待办，必须在落库成功之后调用。
+    private func markGeneratedTodos(_ ids: [UUID]) {
+        guard !ids.isEmpty else { return }
+        var set = Set(UserDefaults.standard.stringArray(forKey: Self.generatedTodoKey) ?? [])
+        set.formUnion(ids.map(\.uuidString))
+        UserDefaults.standard.set(Array(set), forKey: Self.generatedTodoKey)
     }
 }
