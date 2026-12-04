@@ -99,9 +99,9 @@ final class SleepNightNormalizerTests: XCTestCase {
 
     // MARK: 样本归一化
 
-    func testSampleTakesLongestSegmentStartAsOnsetNotEarliest() throws {
+    func testSampleIgnoresShortEveningNapForOnset() throws {
         // 傍晚沙发小睡 20:00–20:30，主睡眠 23:30–07:00
-        // onset 必须是 23:30（最长段），不是 20:00（最早 start）
+        // onset 必须是 23:30；30 分钟小睡不足 minMainSleepMinutes，不参与判定
         let key = make(28, 0, 0)
         let sample = try XCTUnwrap(SleepNightNormalizer.sample(
             nightKey: key,
@@ -115,9 +115,10 @@ final class SleepNightNormalizerTests: XCTestCase {
         XCTAssertEqual(sample.asleepMinutes, 30 + 450)
     }
 
-    func testSampleTotalAsleepSumsFragmentsNotLongestSegment() throws {
-        // 夜醒多：23:00–02:00（3h）+ 02:30–06:00（3.5h）
-        // 最长段 3.5h，但总睡眠必须是 6.5h（390min）——睡眠债口径用总数
+    func testSampleBridgesShortAwakeGapAndTakesNightStart() throws {
+        // 分期数据被 awake 切碎：23:00–02:00 + 02:30–06:00（30min 夜醒）
+        // 旧口径取「最长段」→ 02:30，把就寝建议整体带晚；新口径取主睡眠最早起点 23:00。
+        // 总睡眠仍须是 6.5h（不含夜醒空档），睡眠债口径不变。
         let key = make(28, 0, 0)
         let sample = try XCTUnwrap(SleepNightNormalizer.sample(
             nightKey: key,
@@ -128,7 +129,41 @@ final class SleepNightNormalizerTests: XCTestCase {
             calendar: utcCalendar
         ))
         XCTAssertEqual(sample.asleepMinutes, 390)
-        XCTAssertEqual(sample.onsetOffset, 870) // 最长段 02:30 起
+        XCTAssertEqual(sample.onsetOffset, 660) // 23:00，不是 02:30
+    }
+
+    func testSampleStageFragmentationPicksFirstStageNotREM() throws {
+        // 真实 HealthKit 分期：Core 23:30–00:15 / Deep 00:20–01:00 / REM 01:05–07:00，
+        // 中间 awake 样本被过滤后留下 5min 空档。最长段是 REM（近 6h），
+        // 但 onset 必须是真正躺下的 23:30。
+        let key = make(28, 0, 0)
+        let sample = try XCTUnwrap(SleepNightNormalizer.sample(
+            nightKey: key,
+            segments: [
+                (make(28, 23, 30), make(29, 0, 15)),
+                (make(29, 0, 20), make(29, 1, 0)),
+                (make(29, 1, 5), make(29, 7, 0))
+            ],
+            calendar: utcCalendar
+        ))
+        XCTAssertEqual(sample.onsetOffset, 690) // 23:30
+        XCTAssertEqual(sample.asleepMinutes, 45 + 40 + 355)
+    }
+
+    func testSampleLongWakeStillTakesEarlierMainSleep() throws {
+        // 夜醒超过桥接窗口（40min），被切成两段独立睡眠；
+        // 两段都够长 → 取更早的 23:00，不因后段更长而跳到 02:40。
+        let key = make(28, 0, 0)
+        let sample = try XCTUnwrap(SleepNightNormalizer.sample(
+            nightKey: key,
+            segments: [
+                (make(28, 23, 0), make(29, 2, 0)),
+                (make(29, 2, 40), make(29, 6, 30))
+            ],
+            calendar: utcCalendar
+        ))
+        XCTAssertEqual(sample.onsetOffset, 660) // 23:00
+        XCTAssertEqual(sample.asleepMinutes, 180 + 230)
     }
 
     func testSampleMergesOverlappingMultiSourceIntervals() throws {

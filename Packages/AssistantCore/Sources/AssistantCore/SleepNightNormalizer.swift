@@ -32,6 +32,20 @@ public struct SleepNightSample: Equatable, Sendable {
 /// 睡眠夜的归一化与时间轴换算纯规则。
 public enum SleepNightNormalizer {
 
+    /// 夜醒桥接窗口：睡眠阶段之间不超过这个时长的空档视为同一夜的连续睡眠。
+    ///
+    /// HealthKit 的分期数据里，Core/Deep/REM 之间夹着 `awake` 样本；归一化时
+    /// `awake` 被过滤掉，就留下 5–30 分钟的空档。若按「严格相邻」合并，整夜会被
+    /// 切碎，**最长的一段往往是后半夜的 REM**，onset 就被误记成 01:30–02:30，
+    /// 进而把就寝建议整体带晚（2026-12-04 用户反馈「我很少这么晚睡」）。
+    /// 傍晚小睡与主睡眠之间通常隔数小时，不会被桥接，仍不会污染锚点。
+    public static let nightWakeBridgeMinutes = 30
+
+    /// 主睡眠最短时长：不足此时长的组视为小睡，不参与 onset 判定。
+    /// 这样「傍晚沙发小睡 30 分钟 + 23:30 主睡眠」仍取 23:30，
+    /// 而「23:00 主睡眠 + 长时间夜醒 + 后半夜再入睡」仍取 23:00。
+    public static let minMainSleepMinutes = 90
+
     // MARK: 时间轴
 
     /// 任意时刻 → 所属夜的 nightKey（当日 12:00 前归昨日，含 12:00 整归今日）。
@@ -116,7 +130,9 @@ public enum SleepNightNormalizer {
     /// 把一夜的原始 asleep 区间（可多来源、可重叠、可碎片）归一成 `SleepNightSample`。
     /// - 区间先裁剪到夜窗口（当日 12:00 → 次日 12:00），再合并重叠/相邻区间（多源去重）；
     /// - `asleepMinutes` = 合并后总时长（物理经过时间，沿用 `sleepHours` 口径）；
-    /// - `onsetOffset` = **最长**连续段的 start（并列取更早者）；
+    /// - `onsetOffset` = **最长睡眠组**的 start。一个「组」= 若干合并段，段间空档
+    ///   ≤ `nightWakeBridgeMinutes` 视为同一次睡眠（夜醒），因此 onset 是真正躺下
+    ///   的时刻，而不是被夜醒切碎后「最长那一段」（后半夜 REM）的起点；
     /// - 窗口内没有任何 asleep 区间 → nil（该夜无数据，不是 0 分钟）。
     public static func sample(
         nightKey: Date,
@@ -152,17 +168,30 @@ public enum SleepNightNormalizer {
             }
         }
 
-        // 3. 总时长（物理经过时间）+ 最长段起点
+        // 3. 总时长：物理经过时间，**不含夜醒空档**（睡眠债口径不受桥接影响）
         let totalMinutes = Int(merged.reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) } / 60.0)
         guard totalMinutes > 0 else { return nil }
-        let longest = merged.max { a, b in
-            let da = a.end.timeIntervalSince(a.start)
-            let db = b.end.timeIntervalSince(b.start)
-            if da == db { return a.start > b.start } // 并列取更早者
-            return da < db
+
+        // 4. 夜醒桥接：段间空档 ≤ nightWakeBridgeMinutes 视为同一次睡眠。
+        //    关键：onset 取**最长组的最早 start**，不是最长单段的 start——
+        //    否则被 awake 切碎的整夜会挑出后半夜 REM，把就寝建议整体带晚。
+        let bridge = TimeInterval(Self.nightWakeBridgeMinutes * 60)
+        var groups: [(start: Date, end: Date, asleep: TimeInterval)] = []
+        for seg in merged {
+            if let last = groups.last,
+               seg.start.timeIntervalSince(last.end) <= bridge {
+                groups[groups.count - 1].end = seg.end
+                groups[groups.count - 1].asleep += seg.end.timeIntervalSince(seg.start)
+            } else {
+                groups.append((seg.start, seg.end, seg.end.timeIntervalSince(seg.start)))
+            }
         }
-        guard let longest,
-              let onset = offset(of: longest.start, nightKey: nightKey, calendar: calendar) else {
+        // 主睡眠候选取「够长」的组，onset 取其中**最早**的 start。
+        // 只取最长组仍会在「长时间夜醒把整夜切成两段」时误取后半夜。
+        let mainGroups = groups.filter { $0.asleep >= TimeInterval(Self.minMainSleepMinutes * 60) }
+        let candidates = mainGroups.isEmpty ? groups : mainGroups
+        guard let first = candidates.min(by: { $0.start < $1.start }),
+              let onset = offset(of: first.start, nightKey: nightKey, calendar: calendar) else {
             return nil
         }
         return SleepNightSample(nightKey: calendar.startOfDay(for: nightKey), onsetOffset: onset, asleepMinutes: totalMinutes)

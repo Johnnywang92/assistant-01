@@ -582,13 +582,19 @@ final class HealthKitService: ObservableObject {
             let remH = hasAsleep ? mergedIntervals(for: [HKCategoryValueSleepAnalysis.asleepREM.rawValue]).hours : 0
             let deepH = hasAsleep ? mergedIntervals(for: [HKCategoryValueSleepAnalysis.asleepDeep.rawValue]).hours : 0
 
-            // 睡眠起始时间点：最长连续睡眠段的起点（若并列取更早者）
-            let onset: Date? = mainIntervals.max { a, b in
-                let da = a.end.timeIntervalSince(a.start)
-                let db = b.end.timeIntervalSince(b.start)
-                if da == db { return a.start > b.start }
-                return da < db
-            }?.start
+            // 睡眠起始时间点：与睡前提醒的样本归一化**同源**。
+            // 不得自己挑最长段——awake 样本被过滤后会留下小空档，
+            // 最长段往往是后半夜 REM，会把「入睡起始时刻」显示成 01:30–02:30。
+            // 用与 fetchSleepNights 相同的夜窗口（昨天 12:00 → 今日 12:00）归一，
+            // 取主睡眠（≥90min）的最早起点。
+            let nightKey = SleepNightNormalizer.nightKey(for: windowStart, calendar: calendar)
+            let onset: Date? = SleepNightNormalizer.sample(
+                nightKey: nightKey,
+                segments: mainIntervals,
+                calendar: calendar
+            ).flatMap {
+                SleepNightNormalizer.date(nightKey: nightKey, offset: $0.onsetOffset, calendar: calendar)
+            }
 
             let totalMetric = totalH > 0 ? HealthMetricValue(kind: .sleep, value: totalH, day: start) : nil
             let remMetric = remH > 0 ? HealthMetricValue(kind: .sleepREM, value: remH, day: start) : nil
