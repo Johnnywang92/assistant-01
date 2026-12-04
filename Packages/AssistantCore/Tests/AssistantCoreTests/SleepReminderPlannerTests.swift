@@ -522,4 +522,326 @@ final class SleepReminderPlannerTests: XCTestCase {
         XCTAssertFalse(p.isOutOfRange)
         XCTAssertFalse(p.isPastBedtime)
     }
+
+    // MARK: - 昨夜睡眠质量（2026-12-04 用户反馈：应参考昨晚睡眠质量）
+
+    /// 昨夜只睡 4 小时（240min，比目标少 180）→ 提前 15 分钟。
+    /// 关键：**不能被「近 7 夜睡眠债 = 0」吃掉**——习惯样本睡满 420 时债为 0，
+    /// 若只靠睡眠债，昨晚这一夜的缺口会被完全忽略。
+    func testLastNightShortfallAdvancesEvenWhenWeeklyDebtIsZero() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 240
+
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660, asleep: 420), // 周均达标 → 债 0
+            desiredBedtimeOffset: 660,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertFalse(p.reasons.contains { if case .sleepDebt = $0 { return true }; return false })
+        XCTAssertEqual(p.bedtimeOffset, 645) // 22:45
+        XCTAssertTrue(p.reasons.contains(where: {
+            if case .lastNightQuality(let shortfall, _, let minutes, _) = $0 {
+                return shortfall == 180 && minutes == -15
+            }
+            return false
+        }))
+    }
+
+    /// 恢复性睡眠（深睡 + REM）占比过低 → 提前 10 分钟，时长够也一样。
+    func testLowRestorativeRatioAdvancesBedtime() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 420  // 时长达标
+        factors.lastNightRestorativeRatio = 0.25 // 深睡+REM 仅 25%
+
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660),
+            desiredBedtimeOffset: 660,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.bedtimeOffset, 650)
+        XCTAssertTrue(SleepPlanCopy.reasonLines(for: p).contains { $0.contains("恢复性睡眠") })
+    }
+
+    /// 「读不到」不是「睡得好」：nil 一律不产生修正。
+    func testLastNightQualityNilProducesNoAdjustment() {
+        XCTAssertEqual(
+            SleepReminderPlanner.lastNightQualityAdjustment(
+                lastNightSleepMinutes: nil, restorativeRatio: nil, goalMinutes: 420
+            ),
+            0
+        )
+        // 占比恰好在阈值上不修正（< 0.35 才算低）
+        XCTAssertEqual(
+            SleepReminderPlanner.lastNightQualityAdjustment(
+                lastNightSleepMinutes: 420, restorativeRatio: 0.35, goalMinutes: 420
+            ),
+            0
+        )
+        // 0 分钟是「读不到/没戴表」，不是「一夜没睡」——不得当成最大缺口
+        XCTAssertEqual(
+            SleepReminderPlanner.lastNightQualityAdjustment(
+                lastNightSleepMinutes: 0, restorativeRatio: nil, goalMinutes: 420
+            ),
+            0
+        )
+    }
+
+    /// 单项上限 25：时长缺口（−15）与结构差（−10）叠加即触顶。
+    /// 上限必须等于实际可达最大值，写更大的数是一条永不触发的死代码。
+    func testLastNightQualityCapsAtReachableMax() {
+        XCTAssertEqual(SleepReminderPlanner.lastNightCap, 25)
+        XCTAssertEqual(
+            SleepReminderPlanner.lastNightQualityAdjustment(
+                lastNightSleepMinutes: 120, restorativeRatio: 0.1, goalMinutes: 420
+            ),
+            -25
+        )
+        XCTAssertEqual(
+            SleepReminderPlanner.lastNightQualityAdjustment(
+                lastNightSleepMinutes: 120, restorativeRatio: 0.1, goalMinutes: 900
+            ),
+            -25 // 缺口再大也不超过上限
+        )
+    }
+
+    // MARK: - 愉悦指数 / 压力
+
+    func testPleasureAndStressAdjustmentTiers() {
+        XCTAssertEqual(SleepReminderPlanner.pleasureAdjustment(pleasureScore: 30, stressScore: nil), -15)
+        XCTAssertEqual(SleepReminderPlanner.pleasureAdjustment(pleasureScore: 45, stressScore: nil), -10)
+        XCTAssertEqual(SleepReminderPlanner.pleasureAdjustment(pleasureScore: 70, stressScore: nil), 0)
+        XCTAssertEqual(SleepReminderPlanner.pleasureAdjustment(pleasureScore: nil, stressScore: 85), -10)
+        XCTAssertEqual(SleepReminderPlanner.pleasureAdjustment(pleasureScore: nil, stressScore: 60), 0)
+        // 两者同源取较重者，不叠加
+        XCTAssertEqual(SleepReminderPlanner.pleasureAdjustment(pleasureScore: 30, stressScore: 85), -15)
+        // 读不到不修正
+        XCTAssertEqual(SleepReminderPlanner.pleasureAdjustment(pleasureScore: nil, stressScore: nil), 0)
+    }
+
+    /// 愉悦耗竭确实让建议提前，且明细写清来源。
+    func testLowPleasureAdvancesBedtimeWithReasonLine() {
+        var factors = SleepContextFactors()
+        factors.pleasureScore = 30
+        factors.stressScore = 80
+
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660),
+            desiredBedtimeOffset: 660,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.bedtimeOffset, 645) // 22:45
+        let lines = SleepPlanCopy.reasonLines(for: p)
+        XCTAssertTrue(lines.contains { $0.contains("愉悦指数") && $0.contains("30") }, "\(lines)")
+        XCTAssertTrue(SleepPlanCopy.body(for: p).contains("情绪与压力"))
+    }
+
+    /// 四类信号叠加时不再被 45 分钟额度静默吞掉。
+    /// 睡眠债 −45 + 昨夜质量 −15 + 愉悦 −15 + 冬季 −10 = −85。
+    /// **不传 desired**：期望 ±60 的漂移护栏会把 575 夹回 600，
+    /// 那是另一条既有规则（防提醒把作息单向带偏），不是额度被吞。
+    func testStackedSignalsAreNotSilentlySwallowed() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 240   // 昨夜缺口 180 → −15
+        factors.pleasureScore = 30            // 身心超载 → −15
+        factors.season = .winter              // −10
+
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660, asleep: 320), // 债 100 → −45
+            desiredBedtimeOffset: nil,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.shiftMinutes, 85)
+        XCTAssertEqual(p.bedtimeOffset, 575) // 21:35
+    }
+
+    /// 叠加后的额度仍受「期望 ±60」护栏约束——护栏优先于多信号叠加，
+    /// 否则用户填了期望时间后，提醒会把它越带越早。
+    func testDesiredBandStillGuardsStackedSignals() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 240
+        factors.pleasureScore = 30
+        factors.season = .winter
+
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660, asleep: 320),
+            desiredBedtimeOffset: 660,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.bedtimeOffset, 600) // 期望 23:00 − 60
+        XCTAssertTrue(p.reasons.contains(.clampedByDesired))
+    }
+
+    // MARK: - 睡眠债与昨夜质量：两条独立指标（2026-12-04 用户要求单列）
+
+    /// 睡眠债必须是 plan 上的结构化字段，且与 reasons 里的修正同源。
+    func testPlanExposesStructuredSleepDebt() {
+        let p = plan(samples: habitSamples(onset: 650, asleep: 372)) // 欠 48
+        let debt = try? XCTUnwrap(p.sleepDebt)
+        XCTAssertEqual(debt?.validNightCount, 7)
+        XCTAssertEqual(debt?.debtMinutes, 48)
+        XCTAssertEqual(debt?.adjustmentMinutes, -25)
+        XCTAssertEqual(debt?.goalMinutes, 420)
+        XCTAssertEqual(debt?.isReliable, true)
+    }
+
+    /// 有效夜 < 3：债记 0、修正记 0，但 `isReliable == false`——
+    /// 「记录不足」绝不能被渲染成「没有睡眠债」。
+    func testUnreliableDebtIsNotRenderedAsNoDebt() {
+        let sparse = (1...2).map { sample(660, asleep: 200, daysAgo: $0) }
+        let p = plan(samples: sparse)
+        XCTAssertEqual(p.sleepDebt?.validNightCount, 2)
+        XCTAssertEqual(p.sleepDebt?.debtMinutes, 0)
+        XCTAssertEqual(p.sleepDebt?.isReliable, false)
+        let line = try? XCTUnwrap(SleepPlanCopy.sleepDebtLine(for: p))
+        XCTAssertTrue(line?.contains("暂不评估") ?? false, "\(String(describing: line))")
+        XCTAssertFalse(line?.contains("已达目标") ?? true)
+    }
+
+    /// 债很小（< 5 分钟）时修正 round5 成 0、reasons 里没有 `.sleepDebt`，
+    /// 但卡片仍然必须把「有债」如实展示出来，不能整条消失。
+    func testTinyDebtStillShownEvenWithoutAdjustment() {
+        let p = plan(samples: habitSamples(onset: 660, asleep: 418)) // 欠 2
+        XCTAssertEqual(p.sleepDebt?.debtMinutes, 2)
+        XCTAssertEqual(p.sleepDebt?.adjustmentMinutes, 0)
+        XCTAssertFalse(p.reasons.contains { if case .sleepDebt = $0 { return true }; return false })
+        let line = try? XCTUnwrap(SleepPlanCopy.sleepDebtLine(for: p))
+        XCTAssertTrue(line?.contains("比目标少 2 分钟") ?? false, "\(String(describing: line))")
+        XCTAssertTrue(line?.contains("不额外提前") ?? false)
+    }
+
+    /// 无债时文案不得出现「比目标少」。
+    func testNoDebtLineSaysReachedGoal() {
+        let p = plan(samples: habitSamples(onset: 660, asleep: 420))
+        XCTAssertEqual(p.sleepDebt?.debtMinutes, 0)
+        let line = try? XCTUnwrap(SleepPlanCopy.sleepDebtLine(for: p))
+        XCTAssertTrue(line?.contains("已达目标") ?? false)
+        XCTAssertFalse(line?.contains("比目标少") ?? true)
+    }
+
+    /// 昨夜质量独立成条：周均达标（债 0）时，昨夜缺口仍单独显示并给出提前量。
+    func testLastNightQualityIsItsOwnLineEvenWhenDebtIsZero() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 240 // 4 小时，缺口 180
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660, asleep: 420),
+            desiredBedtimeOffset: 660,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.sleepDebt?.debtMinutes, 0)
+        XCTAssertEqual(p.lastNightQuality?.shortfallMinutes, 180)
+        XCTAssertEqual(p.lastNightQuality?.adjustmentMinutes, -15)
+        XCTAssertTrue(p.lastNightQuality?.needsEarlierBedtime ?? false)
+
+        let debtLine = try? XCTUnwrap(SleepPlanCopy.sleepDebtLine(for: p))
+        let qualityLine = try? XCTUnwrap(SleepPlanCopy.lastNightQualityLine(for: p))
+        XCTAssertTrue(debtLine?.contains("已达目标") ?? false)
+        XCTAssertTrue(qualityLine?.contains("昨夜睡眠质量") ?? false)
+        XCTAssertTrue(qualityLine?.contains("比目标少 180 分钟") ?? false, "\(String(describing: qualityLine))")
+        XCTAssertTrue(qualityLine?.contains("提前 15 分钟") ?? false)
+        // 两条必须同时存在，不能互相替代
+        XCTAssertNotEqual(debtLine, qualityLine)
+    }
+
+    /// 读不到昨夜数据时不得显示「睡得好」，也不得产生修正。
+    func testLastNightUnreadableIsNotRenderedAsGood() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = nil
+        factors.lastNightRestorativeRatio = nil
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660),
+            desiredBedtimeOffset: 660,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.lastNightQuality?.hasData, false)
+        XCTAssertEqual(p.lastNightQuality?.adjustmentMinutes, 0)
+        let line = try? XCTUnwrap(SleepPlanCopy.lastNightQualityLine(for: p))
+        XCTAssertTrue(line?.contains("读不到") ?? false, "\(String(describing: line))")
+        XCTAssertFalse(line?.contains("时长达标") ?? true)
+    }
+
+    /// 昨夜时长达标但结构差（深睡+REM 占比低）→ 仍需提前，且文案点出占比。
+    func testLastNightLowRestorativeRatioIsReported() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 420
+        factors.lastNightRestorativeRatio = 0.22
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660),
+            desiredBedtimeOffset: 660,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.lastNightQuality?.shortfallMinutes, 0)
+        XCTAssertEqual(p.lastNightQuality?.adjustmentMinutes, -10)
+        let line = try? XCTUnwrap(SleepPlanCopy.lastNightQualityLine(for: p))
+        XCTAssertTrue(line?.contains("深睡+REM 占 22%") ?? false, "\(String(describing: line))")
+        XCTAssertTrue(line?.contains("提前 10 分钟") ?? false)
+    }
+
+    /// 两条指标共存时，睡眠债与昨夜质量的修正**都要**进总修正，不得互相吞掉。
+    func testDebtAndLastNightAdjustmentsBothCount() {
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 240 // 缺口 180 → −15
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660, asleep: 320), // 债 100 → −45
+            desiredBedtimeOffset: nil,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.sleepDebt?.adjustmentMinutes, -45)
+        XCTAssertEqual(p.lastNightQuality?.adjustmentMinutes, -15)
+        XCTAssertEqual(p.shiftMinutes, 60) // −45 + −15
+        XCTAssertEqual(p.bedtimeOffset, 600)
+    }
+
+    /// 结构化评估与旧的分件函数口径必须完全一致（防止出现第二套真相）。
+    func testAssessmentsMatchLegacyComponentFunctions() {
+        let samples = habitSamples(onset: 660, asleep: 372)
+        XCTAssertEqual(
+            SleepReminderPlanner.sleepDebtMinutes(samples: samples, goalMinutes: 420),
+            SleepReminderPlanner.sleepDebtAssessment(samples: samples, goalMinutes: 420).debtMinutes
+        )
+        XCTAssertEqual(
+            SleepReminderPlanner.lastNightQualityAdjustment(
+                lastNightSleepMinutes: 200, restorativeRatio: 0.2, goalMinutes: 420
+            ),
+            SleepReminderPlanner.lastNightQualityAssessment(
+                lastNightSleepMinutes: 200, restorativeRatio: 0.2, goalMinutes: 420
+            ).adjustmentMinutes
+        )
+        XCTAssertEqual(SleepReminderPlanner.minDebtNights, 3)
+    }
 }

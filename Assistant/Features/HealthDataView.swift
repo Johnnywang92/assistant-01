@@ -374,6 +374,7 @@ struct HealthDataView: View {
 
             if let plan = sleepScheduler.tonightPlan {
                 sleepPlanSummary(plan)
+                sleepDebtAndLastNightRows(plan)
                 sleepSkipControl(for: plan)
 
                 if !sleepScheduler.hasDesiredBedtime {
@@ -568,6 +569,64 @@ struct HealthDataView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(AppColor.softFill(color), in: Capsule())
+    }
+
+    /// 「睡眠债」与「昨夜睡眠质量」两条**独立**指标行。
+    ///
+    /// 为什么必须分开：睡眠债是近 7 夜均值，昨夜质量是**这一夜**的事实。
+    /// 只看均值时「昨晚只睡 4 小时但周均达标」会被完全糊掉（2026-12-04 反馈）。
+    /// 两条文案都走 Core 的 `SleepPlanCopy`，App 不得自己拼数字。
+    @ViewBuilder
+    private func sleepDebtAndLastNightRows(_ plan: SleepPlan) -> some View {
+        let debtLine = SleepPlanCopy.sleepDebtLine(for: plan)
+        let qualityLine = SleepPlanCopy.lastNightQualityLine(for: plan)
+        if debtLine != nil || qualityLine != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                if let debtLine {
+                    sleepMetricRow(
+                        icon: "chart.bar.fill",
+                        title: "睡眠债",
+                        detail: debtLine,
+                        isWarning: (plan.sleepDebt?.debtMinutes ?? 0) > 0
+                    )
+                }
+                if let qualityLine {
+                    sleepMetricRow(
+                        icon: "moon.zzz.fill",
+                        title: "昨夜睡眠质量",
+                        detail: qualityLine,
+                        isWarning: plan.lastNightQuality?.needsEarlierBedtime ?? false
+                    )
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func sleepMetricRow(icon: String, title: String, detail: String, isWarning: Bool) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: icon)
+                .font(.caption2)
+                .foregroundStyle(isWarning ? AppColor.warning : AppColor.feature)
+                .frame(width: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption2.bold())
+                    .foregroundStyle(AppColor.text)
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(AppColor.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            AppColor.softFill(isWarning ? AppColor.warning : AppColor.secondaryText,
+                              opacity: isWarning ? 0.10 : 0.06),
+            in: RoundedRectangle(cornerRadius: AppRadius.small)
+        )
     }
 
     /// 卡片主句。**任何 outcome 都要给出时刻**——`skipped` 时读

@@ -221,7 +221,11 @@ final class SleepReminderScheduler: ObservableObject {
         let userDesiredOffset = desiredBedtimeHHmm.flatMap { SleepNightNormalizer.offset(hourMinute: $0) }
 
         // 提取昨夜/最近一次的实际入睡起始时间点与总时长
-        if let lastSample = samples.last {
+        // 「昨夜」必须是**目标夜之前**的最近一夜：与 Planner 内部的
+        // `key < nightKey` 过滤同口径，否则凌晨时段会把「正在进行的这一夜」
+        // 当成昨夜，睡眠债与昨夜质量就都算错了。
+        let lastNightSample = samples.last { $0.nightKey < tonightKey }
+        if let lastSample = lastNightSample {
             self.lastNightSleepOnset = SleepNightNormalizer.date(nightKey: lastSample.nightKey, offset: lastSample.onsetOffset, calendar: calendar)
             self.lastNightTotalSleepHours = Double(lastSample.asleepMinutes) / 60.0
         } else if let snapshotOnset = HealthKitService.shared.snapshot?.sleepOnset {
@@ -242,7 +246,12 @@ final class SleepReminderScheduler: ObservableObject {
 
         // 汇聚当日多维情景感知因素（运动、饮食、天气、温度、季节、药物、活力、屏幕时间等）
         let context = Persistence.shared.mainContext
-        let contextFactors = await collectContextFactors(context: context, calendar: calendar, targetNightKey: tonightKey)
+        let contextFactors = await collectContextFactors(
+            context: context,
+            calendar: calendar,
+            targetNightKey: tonightKey,
+            lastNightSample: lastNightSample
+        )
 
         var tonight: SleepPlan?
         for dayOffset in 0...2 {
@@ -364,7 +373,8 @@ final class SleepReminderScheduler: ObservableObject {
     private func collectContextFactors(
         context: ModelContext,
         calendar: Calendar,
-        targetNightKey: Date
+        targetNightKey: Date,
+        lastNightSample: SleepNightSample?
     ) async -> SleepContextFactors {
         let healthSnapshot = HealthKitService.shared.snapshot
         let workoutMin = healthSnapshot?.workoutMinutes
@@ -454,6 +464,24 @@ final class SleepReminderScheduler: ObservableObject {
         // 屏幕时间
         let screenMinutes = ScreenTimeTracker.shared.todayScreenTimeMinutes
 
+        // 昨夜睡眠质量：时长取昨夜样本的总睡眠（与睡眠债同源），
+        // 恢复性睡眠占比 = (深睡 + REM) / 总睡眠。三者任一缺失就不给占比，
+        // 绝不把「读不到分期」当成「恢复性睡眠 0%」。
+        let lastNightMinutes = lastNightSample?.asleepMinutes
+        var restorativeRatio: Double?
+        if let total = healthSnapshot?.sleepHours, total > 0,
+           let deep = healthSnapshot?.sleepDeep,
+           let rem = healthSnapshot?.sleepREM {
+            let ratio = (deep + rem) / total
+            restorativeRatio = min(1, max(0, ratio))
+        }
+
+        // 愉悦指数 / 压力：**只在真的读到生理数据时才传**。
+        // `PleasureIndexEvaluator` 在无数据时会返回 70 分基准值（defaultEvaluation），
+        // 那是「没有依据的默认值」——当真实读数用会凭空造出一条修正。
+        let hasPhysiology = healthSnapshot?.readState == .hasData
+        let pleasure = hasPhysiology ? HealthKitService.shared.pleasureEvaluation : nil
+
         return SleepContextFactors(
             workoutMinutes: workoutMin,
             activeEnergyBurned: activeCal,
@@ -470,7 +498,11 @@ final class SleepReminderScheduler: ObservableObject {
             vitalityScore: Double(vitality.score),
             vitalityLevel: vitality.level,
             screenTimeMinutes: screenMinutes > 0 ? screenMinutes : nil,
-            hrvSDNN: hrv
+            hrvSDNN: hrv,
+            lastNightSleepMinutes: lastNightMinutes,
+            lastNightRestorativeRatio: restorativeRatio,
+            pleasureScore: pleasure?.pleasureScore,
+            stressScore: pleasure?.stressScore
         )
     }
 

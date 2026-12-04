@@ -73,6 +73,19 @@ public struct SleepContextFactors: Equatable, Sendable {
     /// 心率变异性 HRV（SDNN 毫秒）
     public var hrvSDNN: Double?
 
+    /// 昨夜**总**睡眠（分钟）。nil = 读不到，不参与修正（不是 0 分钟）。
+    public var lastNightSleepMinutes: Int?
+    /// 昨夜恢复性睡眠（深睡 + REM）占总睡眠的比例 `0...1`。nil = 读不到。
+    public var lastNightRestorativeRatio: Double?
+
+    /// 今日身心愉悦指数（0~100）。nil = 读不到。
+    /// **必须由调用方保证只在真的有数据时才传**：`PleasureIndexEvaluator`
+    /// 在无生理数据时会返回 70 分基准值，那是「没有依据的默认值」，
+    /// 当成真实读数会凭空产生一条修正。
+    public var pleasureScore: Int?
+    /// 今日压力指数（0~100，越高越紧绷）。nil = 读不到。
+    public var stressScore: Int?
+
     public init(
         workoutMinutes: Double? = nil,
         activeEnergyBurned: Double? = nil,
@@ -89,7 +102,11 @@ public struct SleepContextFactors: Equatable, Sendable {
         vitalityScore: Double? = nil,
         vitalityLevel: VitalityLevel? = nil,
         screenTimeMinutes: Int? = nil,
-        hrvSDNN: Double? = nil
+        hrvSDNN: Double? = nil,
+        lastNightSleepMinutes: Int? = nil,
+        lastNightRestorativeRatio: Double? = nil,
+        pleasureScore: Int? = nil,
+        stressScore: Int? = nil
     ) {
         self.workoutMinutes = workoutMinutes
         self.activeEnergyBurned = activeEnergyBurned
@@ -107,6 +124,10 @@ public struct SleepContextFactors: Equatable, Sendable {
         self.vitalityLevel = vitalityLevel
         self.screenTimeMinutes = screenTimeMinutes
         self.hrvSDNN = hrvSDNN
+        self.lastNightSleepMinutes = lastNightSleepMinutes
+        self.lastNightRestorativeRatio = lastNightRestorativeRatio
+        self.pleasureScore = pleasureScore
+        self.stressScore = stressScore
     }
 }
 
@@ -142,6 +163,10 @@ public enum SleepPlanReason: Equatable, Sendable {
     case pendingMedicationReminder(medNames: [String])
     /// 自主神经张力 / HRV 偏低恢复提醒
     case hrvStressAdjustment(minutes: Int, detail: String)
+    /// 昨夜睡眠质量修正：昨夜睡得太少 / 恢复性睡眠（深睡+REM）占比过低 → 提前
+    case lastNightQuality(shortfallMinutes: Int, restorativeRatio: Double?, minutes: Int, detail: String)
+    /// 愉悦指数 / 压力修正：情绪耗竭或压力偏高 → 提前
+    case pleasureAdjustment(pleasureScore: Int?, stressScore: Int?, minutes: Int, detail: String)
     /// 被「期望就寝时间 ±60min」夹住
     case clampedByDesired
     /// 被全局合理区间 [21:30, 01:30] 夹住
@@ -155,6 +180,76 @@ public enum SleepPlanReason: Equatable, Sendable {
     case immediateNow
     /// 已过就寝点
     case pastBedtime
+}
+
+/// 近 7 夜睡眠债的结构化评估（卡片展示与时刻修正**同源**，UI 不得自己再算一遍）。
+///
+/// 「读不到」与「没有债」必须可区分：`validNightCount < 3` 时 `isReliable == false`，
+/// 此时 `debtMinutes` 恒为 0，但 UI 必须显示「记录不足」而不是「没有睡眠债」。
+public struct SleepDebtAssessment: Equatable, Sendable {
+    /// 实际参与均值的有效夜数（最多 7）
+    public let validNightCount: Int
+    /// 有效夜的总睡眠均值（分钟）；无有效夜时 nil
+    public let meanAsleepMinutes: Int?
+    /// 相对目标的缺口分钟数（0 = 无债）
+    public let debtMinutes: Int
+    /// 债带来的提前分钟数（≤ 0，0 = 不提前）
+    public let adjustmentMinutes: Int
+    /// 目标睡眠分钟数
+    public let goalMinutes: Int
+
+    /// 有效夜 ≥ 3 才算得出债
+    public var isReliable: Bool { validNightCount >= SleepReminderPlanner.minDebtNights }
+
+    public init(
+        validNightCount: Int,
+        meanAsleepMinutes: Int?,
+        debtMinutes: Int,
+        adjustmentMinutes: Int,
+        goalMinutes: Int
+    ) {
+        self.validNightCount = validNightCount
+        self.meanAsleepMinutes = meanAsleepMinutes
+        self.debtMinutes = debtMinutes
+        self.adjustmentMinutes = adjustmentMinutes
+        self.goalMinutes = goalMinutes
+    }
+}
+
+/// **昨夜这一夜**的睡眠质量评估（与近 7 夜均值的睡眠债互为补充）。
+///
+/// 单列一条的意义：近 7 夜均值达标时睡眠债为 0，但昨夜可能只睡了 4 小时；
+/// 若只靠睡眠债，这一夜的缺口会被均值完全糊掉（2026-12-04 用户反馈）。
+public struct LastNightQualityAssessment: Equatable, Sendable {
+    /// 昨夜总睡眠（分钟）；nil = 读不到
+    public let sleepMinutes: Int?
+    /// 昨夜恢复性睡眠（深睡 + REM）占比 `0...1`；nil = 读不到分期
+    public let restorativeRatio: Double?
+    /// 昨夜比目标少的分钟数（0 = 达标或读不到）
+    public let shortfallMinutes: Int
+    /// 质量修正带来的提前分钟数（≤ 0）
+    public let adjustmentMinutes: Int
+    /// 目标睡眠分钟数
+    public let goalMinutes: Int
+
+    /// 是否读到了任何一项昨夜数据
+    public var hasData: Bool { sleepMinutes != nil || restorativeRatio != nil }
+    /// 昨夜是否需要额外提前（任何一项不达标）
+    public var needsEarlierBedtime: Bool { adjustmentMinutes < 0 }
+
+    public init(
+        sleepMinutes: Int?,
+        restorativeRatio: Double?,
+        shortfallMinutes: Int,
+        adjustmentMinutes: Int,
+        goalMinutes: Int
+    ) {
+        self.sleepMinutes = sleepMinutes
+        self.restorativeRatio = restorativeRatio
+        self.shortfallMinutes = shortfallMinutes
+        self.adjustmentMinutes = adjustmentMinutes
+        self.goalMinutes = goalMinutes
+    }
 }
 
 /// 睡眠计划：一晚的建议就寝时刻与提醒时刻。
@@ -181,6 +276,10 @@ public struct SleepPlan: Equatable, Sendable {
     public let contextFactors: SleepContextFactors?
     /// 实际准备就寝缓冲分钟数（含屏幕、咖啡、晚运动等动态延长）
     public let effectiveWindDownMinutes: Int
+    /// 近 7 夜睡眠债评估（时刻修正与卡片展示同源；nil = 旧构造点未提供）
+    public let sleepDebt: SleepDebtAssessment?
+    /// **昨夜这一夜**的质量评估（独立于近 7 夜均值；nil = 未提供上下文因素）
+    public let lastNightQuality: LastNightQualityAssessment?
 
     /// 卡片**永远要显示**的就寝时刻 offset。
     ///
@@ -225,7 +324,9 @@ public struct SleepPlan: Equatable, Sendable {
         reasons: [SleepPlanReason],
         confidence: SleepPlanConfidence,
         contextFactors: SleepContextFactors? = nil,
-        effectiveWindDownMinutes: Int = 30
+        effectiveWindDownMinutes: Int = 30,
+        sleepDebt: SleepDebtAssessment? = nil,
+        lastNightQuality: LastNightQualityAssessment? = nil
     ) {
         self.nightKey = nightKey
         self.outcome = outcome
@@ -241,6 +342,8 @@ public struct SleepPlan: Equatable, Sendable {
         self.confidence = confidence
         self.contextFactors = contextFactors
         self.effectiveWindDownMinutes = effectiveWindDownMinutes
+        self.sleepDebt = sleepDebt
+        self.lastNightQuality = lastNightQuality
     }
 
     public enum SleepPlanConfidence: String, Equatable, Sendable {
@@ -258,8 +361,21 @@ public enum SleepReminderPlanner {
     public static let maxBedtimeOffset = 810
     /// 漂移硬边界：期望就寝时间 ±60min（防锚点被提醒自身单向带偏）
     public static let desiredBand = 60
-    /// 单晚修正幅度封顶（相对 anchor）
-    public static let maxShift = 45
+    /// 单晚修正幅度封顶（相对 anchor）。
+    /// 2026-12-04 由 45 放宽到 90：睡眠债、活力、昨夜质量、情绪压力四类信号
+    /// 叠加时 45 分钟的额度会被单项吃满，后续信号被静默丢弃 —— 用户看到的
+    /// 结果就是「明明昨晚没睡好、今天状态也差，建议时间却一点没动」。
+    public static let maxShift = 90
+    /// 睡眠债单项封顶（保持历史口径，不随 maxShift 一起放大）
+    public static let debtCap = 45
+    /// 昨夜睡眠质量修正封顶。
+    /// 当前两档叠加（时长缺口 −15 + 结构差 −10）最大就是 25，
+    /// 封顶写 30 是一条**永远触发不到的死代码**——写成实际可达上限。
+    public static let lastNightCap = 25
+    /// 愉悦 / 压力修正封顶
+    public static let pleasureCap = 20
+    /// 算睡眠债至少需要的有效夜数（不足则「记录不足」，不得当「无债」）
+    public static let minDebtNights = 3
 
     // MARK: 输入
 
@@ -363,8 +479,9 @@ public enum SleepReminderPlanner {
         let anchorOutOfRange = rangeProbe < minBedtimeOffset || rangeProbe > maxBedtimeOffset
 
         // ③ 修正（单向主要提前；结合睡眠债、活力指数、运动量、天气气温、季节等）
-        let debt = sleepDebtMinutes(samples: samples, goalMinutes: input.sleepGoalMinutes)
-        let debtAdj = debtAdjustment(debtMinutes: debt)
+        let debtAssessment = sleepDebtAssessment(samples: samples, goalMinutes: input.sleepGoalMinutes)
+        let debt = debtAssessment.debtMinutes
+        let debtAdj = debtAssessment.adjustmentMinutes
         if debtAdj != 0 {
             reasons.append(.sleepDebt(debtMinutes: debt, adjustment: debtAdj))
         }
@@ -374,6 +491,9 @@ public enum SleepReminderPlanner {
         var seasonAdj = 0
         var weatherAdj = 0
         var foodAdj = 0
+        var lastNightAdj = 0
+        var pleasureAdj = 0
+        var lastNightAssessment: LastNightQualityAssessment?
         var effectiveWindDown = input.windDownMinutes
 
         if let factors = input.contextFactors {
@@ -478,12 +598,60 @@ public enum SleepReminderPlanner {
                 effectiveWindDown += 10
                 reasons.append(.hrvStressAdjustment(minutes: 10, detail: "心率变异性(HRV)偏低（\(Int(hrv.rounded())) ms），提示自主神经偏紧张，建议配合深呼吸深层放松"))
             }
+
+            // 昨夜睡眠质量：与「近 7 夜睡眠债」互补——债看长期均值，
+            // 这里看**昨夜这一夜**的时长与结构，避免「昨晚明明只睡 4 小时，
+            // 但周均达标所以今晚不用早睡」。
+            let lastNight = lastNightQualityAssessment(
+                lastNightSleepMinutes: factors.lastNightSleepMinutes,
+                restorativeRatio: factors.lastNightRestorativeRatio,
+                goalMinutes: input.sleepGoalMinutes
+            )
+            lastNightAssessment = lastNight
+            lastNightAdj = lastNight.adjustmentMinutes
+            if lastNightAdj != 0 {
+                var parts: [String] = []
+                if lastNight.shortfallMinutes >= 60 {
+                    parts.append("昨夜只睡了 \(factors.lastNightSleepMinutes ?? 0) 分钟，比目标少 \(lastNight.shortfallMinutes) 分钟")
+                }
+                if let ratio = factors.lastNightRestorativeRatio, ratio < 0.35 {
+                    parts.append("深睡与快速眼动占比仅 \(Int((ratio * 100).rounded()))%，恢复性睡眠不足")
+                }
+                reasons.append(.lastNightQuality(
+                    shortfallMinutes: lastNight.shortfallMinutes,
+                    restorativeRatio: factors.lastNightRestorativeRatio,
+                    minutes: lastNightAdj,
+                    detail: parts.joined(separator: "；")
+                ))
+            }
+
+            // 愉悦指数 / 压力：情绪耗竭与高压同样需要提前就寝来补恢复
+            pleasureAdj = pleasureAdjustment(
+                pleasureScore: factors.pleasureScore,
+                stressScore: factors.stressScore
+            )
+            if pleasureAdj != 0 {
+                var parts: [String] = []
+                if let score = factors.pleasureScore, score < 50 {
+                    parts.append("今日愉悦指数 \(score) 分（\(score < 35 ? "身心超载" : "情绪耗竭")）")
+                }
+                if let stress = factors.stressScore, stress > 75 {
+                    parts.append("压力指数 \(stress)（高度紧绷）")
+                }
+                reasons.append(.pleasureAdjustment(
+                    pleasureScore: factors.pleasureScore,
+                    stressScore: factors.stressScore,
+                    minutes: pleasureAdj,
+                    detail: parts.joined(separator: "；") + "，情绪与神经需要更多夜间恢复"
+                ))
+            }
         }
 
         // 封顶缓冲时间（15 ~ 60 分钟）
         effectiveWindDown = min(60, max(15, effectiveWindDown))
 
         let rawShift = debtAdj + vitalityAdj + exerciseAdj + seasonAdj + weatherAdj + foodAdj
+            + lastNightAdj + pleasureAdj
         let totalAdj = max(-maxShift, min(15, rawShift))
 
         // ④ 三道 clamp
@@ -524,7 +692,9 @@ public enum SleepReminderPlanner {
                 reasons: reasons,
                 confidence: confidence(nEff: nEff, hasHabit: habitOffset != nil, hasDesired: desired != nil),
                 contextFactors: input.contextFactors,
-                effectiveWindDownMinutes: effectiveWindDown
+                effectiveWindDownMinutes: effectiveWindDown,
+                sleepDebt: debtAssessment,
+                lastNightQuality: lastNightAssessment
             )
         }
 
@@ -560,7 +730,9 @@ public enum SleepReminderPlanner {
             reasons: reasons,
             confidence: confidence(nEff: nEff, hasHabit: habitOffset != nil, hasDesired: desired != nil),
             contextFactors: input.contextFactors,
-            effectiveWindDownMinutes: effectiveWindDown
+            effectiveWindDownMinutes: effectiveWindDown,
+            sleepDebt: debtAssessment,
+            lastNightQuality: lastNightAssessment
         )
     }
 
@@ -569,17 +741,97 @@ public enum SleepReminderPlanner {
     /// 近 7 夜**总**睡眠（asleepMinutes，不是最长段）的缺口分钟数。
     /// 有效夜 < 3 → 返回 0（诚实降级，不猜）。
     public static func sleepDebtMinutes(samples: [SleepNightSample], goalMinutes: Int) -> Int {
-        let recent = samples.sorted { $0.nightKey < $1.nightKey }.suffix(7)
-        guard recent.count >= 3 else { return 0 }
-        let mean = Double(recent.map(\.asleepMinutes).reduce(0, +)) / Double(recent.count)
-        return max(0, Int((Double(goalMinutes) - mean).rounded()))
+        sleepDebtAssessment(samples: samples, goalMinutes: goalMinutes).debtMinutes
     }
 
-    /// 睡眠债 → 提前分钟数。线性：每欠 1 分钟提前 0.5 分钟，round5，封顶 45。
+    /// 睡眠债的结构化评估（唯一真源：修正幅度与卡片展示都读它）。
+    /// 有效夜 < `minDebtNights` → `isReliable == false`，债记 0、修正记 0。
+    public static func sleepDebtAssessment(
+        samples: [SleepNightSample],
+        goalMinutes: Int
+    ) -> SleepDebtAssessment {
+        let recent = Array(samples.sorted { $0.nightKey < $1.nightKey }.suffix(7))
+        guard recent.count >= minDebtNights else {
+            return SleepDebtAssessment(
+                validNightCount: recent.count,
+                meanAsleepMinutes: recent.isEmpty ? nil : Int((Double(recent.map(\.asleepMinutes).reduce(0, +)) / Double(recent.count)).rounded()),
+                debtMinutes: 0,
+                adjustmentMinutes: 0,
+                goalMinutes: goalMinutes
+            )
+        }
+        let mean = Double(recent.map(\.asleepMinutes).reduce(0, +)) / Double(recent.count)
+        let debt = max(0, Int((Double(goalMinutes) - mean).rounded()))
+        return SleepDebtAssessment(
+            validNightCount: recent.count,
+            meanAsleepMinutes: Int(mean.rounded()),
+            debtMinutes: debt,
+            adjustmentMinutes: debtAdjustment(debtMinutes: debt),
+            goalMinutes: goalMinutes
+        )
+    }
+
+    /// 睡眠债 → 提前分钟数。线性：每欠 1 分钟提前 0.5 分钟，round5，封顶 `debtCap`。
     /// （48 欠账 → −25；100 欠账 → −45。阶梯口径会得 −15，是错的。）
     public static func debtAdjustment(debtMinutes: Int) -> Int {
         guard debtMinutes > 0 else { return 0 }
-        return -min(maxShift, round5(Double(debtMinutes) * 0.5))
+        return -min(debtCap, round5(Double(debtMinutes) * 0.5))
+    }
+
+    /// 昨夜睡眠质量 → 提前分钟数（封顶 `lastNightCap`）。
+    /// - 时长缺口：昨夜比目标少 ≥90min → −15，≥60min → −10；
+    /// - 恢复性睡眠（深睡 + REM）占比 < 35% → −10（结构差，时长够也不等于恢复够）。
+    /// 两者可叠加。nil（读不到）一律 0 —— 「读不到」不是「睡得好」。
+    public static func lastNightQualityAdjustment(
+        lastNightSleepMinutes: Int?,
+        restorativeRatio: Double?,
+        goalMinutes: Int
+    ) -> Int {
+        lastNightQualityAssessment(
+            lastNightSleepMinutes: lastNightSleepMinutes,
+            restorativeRatio: restorativeRatio,
+            goalMinutes: goalMinutes
+        ).adjustmentMinutes
+    }
+
+    /// 昨夜睡眠质量的结构化评估（唯一真源：修正幅度与卡片展示都读它）。
+    public static func lastNightQualityAssessment(
+        lastNightSleepMinutes: Int?,
+        restorativeRatio: Double?,
+        goalMinutes: Int
+    ) -> LastNightQualityAssessment {
+        var adj = 0
+        var shortfall = 0
+        if let minutes = lastNightSleepMinutes, minutes > 0 {
+            shortfall = max(0, goalMinutes - minutes)
+            if shortfall >= 90 { adj -= 15 }
+            else if shortfall >= 60 { adj -= 10 }
+        }
+        if let ratio = restorativeRatio, ratio < 0.35 {
+            adj -= 10
+        }
+        return LastNightQualityAssessment(
+            sleepMinutes: lastNightSleepMinutes,
+            restorativeRatio: restorativeRatio,
+            shortfallMinutes: shortfall,
+            adjustmentMinutes: max(-lastNightCap, adj),
+            goalMinutes: goalMinutes
+        )
+    }
+
+    /// 愉悦指数 / 压力 → 提前分钟数（封顶 `pleasureCap`）。
+    /// - 愉悦 < 35（身心超载）→ −15；< 50（情绪耗竭）→ −10；
+    /// - 压力 > 75（高度紧绷）→ −10。
+    /// 与愉悦取较重者，不叠加（两者同源，叠加会重复计同一份状态）。
+    public static func pleasureAdjustment(pleasureScore: Int?, stressScore: Int?) -> Int {
+        var byPleasure = 0
+        if let score = pleasureScore {
+            if score < 35 { byPleasure = -15 }
+            else if score < 50 { byPleasure = -10 }
+        }
+        var byStress = 0
+        if let stress = stressScore, stress > 75 { byStress = -10 }
+        return max(-pleasureCap, min(byPleasure, byStress))
     }
 
     /// 白天精力修正。**P1 恒为 0**：activityAdj 已移出公式（证据弱），
@@ -717,6 +969,12 @@ public enum SleepPlanCopy {
                 if case .screenTimeWarning(let mins, _, _) = reason {
                     parts.append("屏幕使用 \(mins / 60) 小时建议早放下手机")
                 }
+                if case .lastNightQuality = reason {
+                    parts.append("昨夜睡眠质量偏低")
+                }
+                if case .pleasureAdjustment = reason {
+                    parts.append("今日情绪与压力需要更多恢复")
+                }
                 if case .clampedByDesired = reason {
                     parts.append("已按你的期望就寝时间调整")
                 }
@@ -785,6 +1043,13 @@ public enum SleepPlanCopy {
                 lines.append("睡前药物提醒：待服用 \(medNames.joined(separator: "、"))")
             case .hrvStressAdjustment(_, let detail):
                 lines.append("心率变异性与压力：\(detail)")
+            case .lastNightQuality(let shortfall, let ratio, let minutes, let detail):
+                var text = "昨夜睡眠质量：\(detail)"
+                if shortfall > 0 { text += "（比目标少 \(shortfall) 分钟）" }
+                if let ratio { text += "（恢复性睡眠占比 \(Int((ratio * 100).rounded()))%）" }
+                lines.append(text + " → 就寝提前 \(-minutes) 分钟")
+            case .pleasureAdjustment(_, _, let minutes, let detail):
+                lines.append("愉悦指数与压力：\(detail) → 就寝提前 \(-minutes) 分钟")
             case .clampedByDesired:
                 lines.append("已贴到期望就寝时间 ±\(SleepReminderPlanner.desiredBand) 分钟边界（防止提醒把作息越带越偏）")
             case .clampedByRange:
@@ -805,5 +1070,49 @@ public enum SleepPlanCopy {
     /// 通知权限被拒时的降级文案（不得显示「已为你安排今晚提醒」）。
     public static func notificationDeniedText() -> String {
         "通知权限未开启，无法定时提醒。请到系统设置 › 通知中开启。"
+    }
+
+    // MARK: - 卡片上的两条独立指标（睡眠债 / 昨夜睡眠质量）
+
+    /// 睡眠债一句话（卡片展示用）。**不依赖 `reasons`**，因此「有债但修正不足 5 分钟」
+    /// 或「记录不足」也能如实显示——不会因为没产生修正就整条消失。
+    public static func sleepDebtLine(for plan: SleepPlan) -> String? {
+        guard let debt = plan.sleepDebt else { return nil }
+        guard debt.isReliable else {
+            return "睡眠债：有效记录仅 \(debt.validNightCount) 夜（需 ≥\(SleepReminderPlanner.minDebtNights) 夜），暂不评估"
+        }
+        let meanText = debt.meanAsleepMinutes.map { "\($0) 分钟" } ?? "—"
+        if debt.debtMinutes <= 0 {
+            return "睡眠债：近 \(debt.validNightCount) 夜平均睡 \(meanText)，已达目标 \(debt.goalMinutes) 分钟"
+        }
+        let shift = -debt.adjustmentMinutes
+        let tail = shift > 0 ? " → 今晚提前 \(shift) 分钟" : "（缺口很小，不额外提前）"
+        return "睡眠债：近 \(debt.validNightCount) 夜平均睡 \(meanText)，比目标少 \(debt.debtMinutes) 分钟\(tail)"
+    }
+
+    /// 昨夜睡眠质量一句话（卡片展示用，与睡眠债**分列两条**，不被近 7 夜均值糊掉）。
+    public static func lastNightQualityLine(for plan: SleepPlan) -> String? {
+        guard let quality = plan.lastNightQuality else { return nil }
+        guard quality.hasData else {
+            return "昨夜睡眠质量：读不到数据，不参与修正"
+        }
+        var parts: [String] = []
+        if let minutes = quality.sleepMinutes {
+            let h = minutes / 60, m = minutes % 60
+            parts.append(m > 0 ? "睡了 \(h) 小时 \(m) 分" : "睡了 \(h) 小时")
+            if quality.shortfallMinutes > 0 {
+                parts.append("比目标少 \(quality.shortfallMinutes) 分钟")
+            } else {
+                parts.append("时长达标")
+            }
+        } else {
+            parts.append("时长读不到")
+        }
+        if let ratio = quality.restorativeRatio {
+            parts.append("深睡+REM 占 \(Int((ratio * 100).rounded()))%")
+        }
+        let shift = -quality.adjustmentMinutes
+        let tail = shift > 0 ? " → 今晚提前 \(shift) 分钟" : " → 今晚不额外提前"
+        return "昨夜睡眠质量：" + parts.joined(separator: "，") + tail
     }
 }
