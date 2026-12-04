@@ -70,6 +70,8 @@ EXEMPT = {
     "sleepReminder.lastRemindedNightKey": "「本夜已提醒」节流标记",
     "sleepReminder.skippedNightKey": "「今晚不提醒」用户显式跳过标记：按夜归属日记录，跨过 05:00 自动失效；"
                                     "换机后本就该按新设备重新判定，搬过去只会让新设备莫名少一晚提醒",
+    "sleepReminder.pseudoDesiredVersion": "推算锚点的算法版本标记，不是用户偏好；换机后应让旧锚点作废重算，"
+                                          "而不是把旧算法冻结的时刻一起搬过去",
     "voice_memo_pending_resume_marker": "语音备忘中断恢复标记：只指向本机已落库的备忘，指向的数据随主库走，标记本身不该搬到新设备",
     "psych_reminder_last_notified_at": "心理提醒最近通知时间戳，本地冷却窗口节流标记；"
                                        "换机后应重新按新数据判定，不该把「已提醒过」搬过去",

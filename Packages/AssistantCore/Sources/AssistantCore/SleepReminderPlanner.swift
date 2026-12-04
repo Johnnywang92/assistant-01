@@ -167,8 +167,11 @@ public enum SleepPlanReason: Equatable, Sendable {
     case lastNightQuality(shortfallMinutes: Int, restorativeRatio: Double?, minutes: Int, detail: String)
     /// 愉悦指数 / 压力修正：情绪耗竭或压力偏高 → 提前
     case pleasureAdjustment(pleasureScore: Int?, stressScore: Int?, minutes: Int, detail: String)
-    /// 被「期望就寝时间 ±60min」夹住
+    /// 被「期望就寝时间 ±60min」夹住（仅用户**显式填写**的期望才有这道护栏）
     case clampedByDesired
+    /// 只提供了系统推断的锚点（用户没填期望）：**不套 ±60 护栏**，
+    /// 否则旧锚点会把睡眠债/昨夜质量的提前量整段吃掉。
+    case inferredAnchorNotClamped(desiredOffset: Int)
     /// 被全局合理区间 [21:30, 01:30] 夹住
     case clampedByRange
     /// 基准落在常规提醒范围外（夜班、极晚睡）→ **不跳过**，按真实作息安排提醒；
@@ -388,6 +391,9 @@ public enum SleepReminderPlanner {
         public var samples: [SleepNightSample]
         /// 期望就寝时间（引导页填写，或攒够 14 夜后冻结的 pseudo-desired）
         public var desiredBedtimeOffset: Int?
+        /// 期望是否由**用户显式填写**。pseudo 锚点仅作参考，不得套 ±60 硬护栏——
+        /// 它冻结于旧算法下的历史时刻，会把睡眠债等修正整段吃掉（2026-12-04 反馈）
+        public var desiredBedtimeIsExplicit: Bool = true
         public var sleepGoalMinutes: Int
         public var windDownMinutes: Int
         /// 多维情景感知因素（运动、饮食、天气、温度、季节、药物、活力、屏幕时间等）
@@ -399,6 +405,7 @@ public enum SleepReminderPlanner {
             nightKey: Date,
             samples: [SleepNightSample],
             desiredBedtimeOffset: Int?,
+            desiredBedtimeIsExplicit: Bool = true,
             sleepGoalMinutes: Int = 420,
             windDownMinutes: Int = 30,
             contextFactors: SleepContextFactors? = nil
@@ -408,6 +415,7 @@ public enum SleepReminderPlanner {
             self.nightKey = nightKey
             self.samples = samples
             self.desiredBedtimeOffset = desiredBedtimeOffset
+            self.desiredBedtimeIsExplicit = desiredBedtimeIsExplicit
             self.sleepGoalMinutes = sleepGoalMinutes
             self.windDownMinutes = windDownMinutes
             self.contextFactors = contextFactors
@@ -662,10 +670,18 @@ public enum SleepReminderPlanner {
             reasons.append(.outOfRangeKept(baselineOffset: rangeProbe))
         } else {
             if let desire = desired {
-                let clamped = min(max(bedtime, desire - desiredBand), desire + desiredBand)
-                if clamped != bedtime {
-                    bedtime = clamped
-                    reasons.append(.clampedByDesired)
+                if input.desiredBedtimeIsExplicit {
+                    let clamped = min(max(bedtime, desire - desiredBand), desire + desiredBand)
+                    if clamped != bedtime {
+                        bedtime = clamped
+                        reasons.append(.clampedByDesired)
+                    }
+                } else {
+                    // pseudo 是系统从历史作息推断的参考值，不是用户偏好。
+                    // 它冻结于旧算法下（夜醒分期曾把入睡算成 02:20），
+                    // 若继续套 ±60，睡眠债 / 昨夜质量的提前量会被整段吞掉。
+                    // 只记一条说明，不改写时刻。
+                    reasons.append(.inferredAnchorNotClamped(desiredOffset: desire))
                 }
             }
             do {
@@ -978,6 +994,9 @@ public enum SleepPlanCopy {
                 if case .clampedByDesired = reason {
                     parts.append("已按你的期望就寝时间调整")
                 }
+                if case .inferredAnchorNotClamped = reason {
+                    parts.append("按历史作息与今日恢复需求调整")
+                }
                 if case .clampedByRange = reason {
                     parts.append("已调整到合理作息范围")
                 }
@@ -1052,6 +1071,8 @@ public enum SleepPlanCopy {
                 lines.append("愉悦指数与压力：\(detail) → 就寝提前 \(-minutes) 分钟")
             case .clampedByDesired:
                 lines.append("已贴到期望就寝时间 ±\(SleepReminderPlanner.desiredBand) 分钟边界（防止提醒把作息越带越偏）")
+            case .inferredAnchorNotClamped(let offset):
+                lines.append("未填写期望就寝时间：历史锚点 \(SleepNightNormalizer.hourMinute(offset: offset)) 仅作参考，不作为硬边界；今晚按实际作息与恢复需求调整")
             case .clampedByRange:
                 lines.append("已贴到合理作息范围边界（21:30–01:30）")
             case .outOfRangeKept(let baselineOffset):

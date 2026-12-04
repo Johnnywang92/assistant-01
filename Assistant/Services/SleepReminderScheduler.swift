@@ -43,11 +43,17 @@ final class SleepReminderScheduler: ObservableObject {
         static let enabled = "sleepReminder.enabled"
         static let desiredHHmm = "sleepReminder.desiredBedtime"
         static let pseudoDesiredHHmm = "sleepReminder.pseudoDesiredBedtime"
+        /// 推断锚点的算法版本。v1 冻结于「夜醒分期把入睡算成 02:20」的旧口径，
+        /// 必须在归一化修好后作废重算，否则旧锚点会一直污染弱样本混合。
+        static let pseudoDesiredVersion = "sleepReminder.pseudoDesiredVersion"
         static let windDown = "sleepReminder.windDownMinutes"
         static let goal = "sleepReminder.sleepGoalMinutes"
         static let lastRemindedNight = "sleepReminder.lastRemindedNightKey"
         static let skippedNight = "sleepReminder.skippedNightKey"
     }
+
+    /// 推断锚点版本：2 = 夜醒桥接与「主睡眠组最早起点」修正后的口径。
+    private static let currentPseudoDesiredVersion = 2
 
     /// 28 夜样本缓存有效期（秒）：睡眠债这类修正项以夜为单位变化，10 分钟足够新鲜。
     private static let sleepSampleRefreshSeconds: TimeInterval = 10 * 60
@@ -233,6 +239,11 @@ final class SleepReminderScheduler: ObservableObject {
             self.lastNightTotalSleepHours = HealthKitService.shared.snapshot?.sleepHours
         }
 
+        // pseudo-desired 是**系统推断**的参考锚点，不是用户期望。旧版本冻结于
+        // 「夜醒分期把入睡算成 02:20」的口径，必须作废重算；否则它即使不再当
+        // 硬护栏，也会在弱样本混合时把作息带晚（2026-12-04 用户反馈 01:10）。
+        invalidateStalePseudoDesiredIfNeeded()
+
         // pseudo-desired：从未填写期望且样本攒够 14 夜 → 把当时习惯**冻结**为长期锚
         if userDesiredOffset == nil,
            SleepReminderPlanner.shouldFreezePseudoDesired(hasDesired: false, sampleCount: samples.count) {
@@ -262,6 +273,7 @@ final class SleepReminderScheduler: ObservableObject {
                 nightKey: nightKey,
                 samples: samples,
                 desiredBedtimeOffset: desiredOffset,
+                desiredBedtimeIsExplicit: userDesiredOffset != nil,
                 sleepGoalMinutes: sleepGoalMinutes,
                 windDownMinutes: windDownMinutes,
                 contextFactors: dayOffset == 0 ? contextFactors : nil
@@ -527,6 +539,15 @@ final class SleepReminderScheduler: ObservableObject {
         }
     }
 
+    /// 旧算法冻结的 pseudo 锚点必须作废一次。用 UserDefaults 版本号而不是
+    /// 「值看着不合理就丢」——后者会把夜班族的真实作息误判成脏数据。
+    private func invalidateStalePseudoDesiredIfNeeded() {
+        let stored = UserDefaults.standard.integer(forKey: Keys.pseudoDesiredVersion)
+        guard stored < Self.currentPseudoDesiredVersion else { return }
+        UserDefaults.standard.removeObject(forKey: Keys.pseudoDesiredHHmm)
+        UserDefaults.standard.set(Self.currentPseudoDesiredVersion, forKey: Keys.pseudoDesiredVersion)
+    }
+
     /// 冻结 pseudo-desired 时的锚点 = 习惯中位（当前样本组）。
     /// 只在 pseudo 为空时冻结一次。
     private func freezePseudoDesired(samples: [SleepNightSample], now: Date, calendar: Calendar) {
@@ -540,6 +561,7 @@ final class SleepReminderScheduler: ObservableObject {
         ))
         guard let habit = plan.habitOffset else { return }
         UserDefaults.standard.set(SleepNightNormalizer.hourMinute(offset: habit), forKey: Keys.pseudoDesiredHHmm)
+        UserDefaults.standard.set(Self.currentPseudoDesiredVersion, forKey: Keys.pseudoDesiredVersion)
     }
 
     private func registerNotification(plan: SleepPlan, fireAt: Date, id: String) {

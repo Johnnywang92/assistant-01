@@ -844,4 +844,64 @@ final class SleepReminderPlannerTests: XCTestCase {
         )
         XCTAssertEqual(SleepReminderPlanner.minDebtNights, 3)
     }
+
+    // MARK: - 显式期望 vs 系统推断锚点（2026-12-04「还是 01:10」根因）
+
+    /// 用户**没填**期望时，系统冻结的旧锚点不得套 ±60 硬护栏——
+    /// 否则睡眠债的提前量会被整段吃掉，时间被锁回锚点−60（用户看到的 01:10）。
+    func testInferredAnchorDoesNotClampAdvance() {
+        // 习惯 23:00(660)，债 100 → −45；推断锚点是旧算法冻结的 02:10(850)，
+        // 若套护栏，下界 790(01:10) 会把 615(22:15) 硬拽回去。
+        var factors = SleepContextFactors()
+        factors.lastNightSleepMinutes = 240
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660, asleep: 320),
+            desiredBedtimeOffset: 850,
+            desiredBedtimeIsExplicit: false,
+            contextFactors: factors
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.bedtimeOffset, 600) // 22:00：债 −45 + 昨夜 −15，不被旧锚点拽回 01:10
+        XCTAssertFalse(p.reasons.contains(.clampedByDesired))
+        XCTAssertTrue(p.reasons.contains(where: {
+            if case .inferredAnchorNotClamped = $0 { return true }
+            return false
+        }))
+        XCTAssertTrue(SleepPlanCopy.reasonLines(for: p).contains {
+            $0.contains("历史锚点") && $0.contains("不作为硬边界")
+        })
+    }
+
+    /// 用户**显式填了**期望时，±60 护栏必须照旧生效（防提醒把作息单向带偏）。
+    func testExplicitDesiredStillClamps() {
+        // 显式期望 23:30(690)：债 −45 把 660 带到 615，越过下界 630 → 被夹住
+        let input = SleepReminderPlanner.Input(
+            now: eveningNow,
+            calendar: utcCalendar,
+            nightKey: nightKey,
+            samples: habitSamples(onset: 660, asleep: 320),
+            desiredBedtimeOffset: 690,
+            desiredBedtimeIsExplicit: true
+        )
+        let p = SleepReminderPlanner.plan(input)
+        XCTAssertEqual(p.bedtimeOffset, 630) // 期望 23:30 − 60
+        XCTAssertTrue(p.reasons.contains(.clampedByDesired))
+        XCTAssertFalse(p.reasons.contains(where: {
+            if case .inferredAnchorNotClamped = $0 { return true }
+            return false
+        }))
+    }
+
+    /// 没有期望时（`desiredBedtimeOffset == nil`）不得凭空产生护栏说明。
+    func testNoDesiredProducesNoClampReason() {
+        let p = plan(samples: habitSamples(onset: 660))
+        XCTAssertFalse(p.reasons.contains(.clampedByDesired))
+        XCTAssertFalse(p.reasons.contains(where: {
+            if case .inferredAnchorNotClamped = $0 { return true }
+            return false
+        }))
+    }
 }
